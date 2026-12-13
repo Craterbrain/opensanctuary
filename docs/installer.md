@@ -152,7 +152,7 @@ install-dir split `paths.md` already plans for.
 
 1. Copies the **runtime-only** subset of files to the install dir: exe,
    `WebView2Loader.dll`, `web/index.html` + `web/*.html` + `web/dist/*` +
-   `web/style.css` + `web/*.svg` + `web/plugins/` + `web/songs` (public
+   `web/tokens.css` + `web/components.css` + `web/style.css` + `web/*.svg` + `web/plugins/` + `web/songs` (public
    domain) — **not** `web/src`, `web/tests`, `web/build.sh`,
    `web/package.json`, `web/bun.lock`, `test1.ew*` at the repo root (those
    are dev-only; `test1.ewsx` specifically should still ship since the

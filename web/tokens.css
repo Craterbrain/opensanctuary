@@ -1,0 +1,190 @@
+/* ==========================================================================
+   OPENSANCTUARY DESIGN TOKENS [ARCH:design-tokens]
+   The one place every color, size and timing value is defined. Loaded first by every page
+   (index.html, remote.html, stage.html, pairing.html) and mirrored, for first paint only, by
+   plugins/_shared/theme.css (a test keeps the two in step).
+   Reference: docs/design/DESIGN_SYSTEM.md. Components built from these live in components.css.
+   Nothing outside this file may write a literal color (tests/design_system.test.ts checks).
+   ========================================================================== */
+:root {
+  /* ---- Brand (theme) ------------------------------------------------------
+     The five color themes swap only these, at runtime, via applyColorTheme()
+     (src/core/icon_sets.ts). The -rgb triplets are for translucent uses:
+     rgba(var(--os-brand-primary-rgb), .3). */
+  --os-brand-amber: #FFA726;
+  --os-brand-primary: #FF5722;
+  --os-brand-flame: #D84315;
+  --os-brand-bright: #FF7043;
+  --os-brand-glow: rgba(255, 87, 34, 0.14);
+  --os-brand-primary-rgb: 255, 87, 34;
+  --os-brand-amber-rgb: 255, 167, 38;
+
+  /* ---- Surfaces: void < studio < panel < elevated (raised = lighter) ---- */
+  --os-bg-void: #121316;
+  --os-bg-studio: #1A1B20;
+  --os-bg-panel: #24252D;
+  --os-bg-elevated: #2D2F39;
+  --os-bg-sunken: #17181D;            /* text fields, wells, tracks */
+  --os-bg-overlay: #2A2B34;           /* menus, popovers, toasts */
+  --os-bg-scrim: rgba(18, 19, 22, 0.92); /* a bar or panel laid over a picture (alerts, drop zones) */
+  --os-bg-ribbon: linear-gradient(180deg, var(--os-bg-panel) 0%, var(--os-bg-studio) 100%);
+  --os-backdrop: rgba(8, 9, 12, 0.72);
+
+  /* ---- Borders ---- */
+  --os-border-subtle: #2B2C36;        /* row dividers inside a surface */
+  --os-border: #383944;               /* default */
+  --os-border-strong: #4A4C59;        /* overlay edges, hovered fields, buttons */
+
+  /* ---- Text ---- */
+  --os-text-primary: #F1F1F4;
+  --os-text-secondary: #8A8F9E;
+  --os-text-tertiary: #6F7484;        /* hints, metadata, placeholders */
+  --os-text-disabled: #5A5D6B;
+  --os-text-on-accent: #FFFFFF;       /* text on a brand, live or danger fill (all themes) */
+  --os-accent-text: var(--os-brand-amber); /* brand-colored text/icons on dark surfaces */
+
+  /* ---- Interaction layers: translucent, so they work on any surface/fill ---- */
+  --os-hover: rgba(255, 255, 255, 0.06);
+  --os-pressed: rgba(255, 255, 255, 0.10);
+  --os-pressed-dark: rgba(0, 0, 0, 0.18);   /* press on a raised secondary button */
+  --os-hover-on-fill: rgba(255, 255, 255, 0.12); /* hover on a solid primary/danger fill */
+  --os-selected: var(--os-brand-primary);
+  --os-selected-soft: rgba(var(--os-brand-primary-rgb), 0.18);
+  --os-selected-soft-border: rgba(var(--os-brand-primary-rgb), 0.55);
+  --os-focus: rgba(var(--os-brand-amber-rgb), 0.9);
+  --os-focus-ring: 0 0 0 2px rgba(var(--os-brand-primary-rgb), 0.38);
+
+  /* ---- Operational state: theme-independent on purpose (broadcast tally convention) ----
+     LIVE = on air right now (tally red). STAGED = queued in Preview, next to go live
+     (tally green). These mean the same thing on every screen: console, phone remote and
+     stage display. */
+  --os-live: #EF4444;
+  --os-live-rgb: 239, 68, 68;
+  --os-live-text: #F87171;            /* "live" written on a dark surface */
+  --os-staged: #22C55E;
+  --os-staged-rgb: 34, 197, 94;
+  --os-staged-text: #4ADE80;          /* "staged" written on a dark surface */
+  /* Live / staged "tally" on a card or tile (os-tally--live / --staged, console slide cards). */
+  --os-tally-live-ring: 0 0 0 1px var(--os-live), 0 0 12px rgba(var(--os-live-rgb), 0.35);
+  --os-tally-live-tint: rgba(var(--os-live-rgb), 0.12);
+  --os-tally-staged-ring: 0 0 0 1px var(--os-staged), 0 0 10px rgba(var(--os-staged-rgb), 0.3);
+  --os-tally-staged-tint: rgba(var(--os-staged-rgb), 0.1);
+
+  /* ---- Semantic status (fills, -rgb for tints, -text for text on dark) ---- */
+  --os-success: #16A34A;
+  --os-success-rgb: 22, 163, 74;
+  --os-success-text: #4ADE80;
+  --os-warning: #D97706;
+  --os-warning-rgb: 217, 119, 6;
+  --os-warning-text: #FBBF24;
+  --os-danger: #DC2626;
+  --os-danger-rgb: 220, 38, 38;
+  --os-danger-text: #F87171;
+  --os-info-text: var(--os-brand-amber);
+
+  /* ---- Content palette --------------------------------------------------
+     Colors that belong to what is on the slides, not to the app's chrome. They
+     don't follow the theme and are never used for buttons or status. */
+  /* Song sections: editor filmstrip chips and the phone remote's slide tags. */
+  --os-section-verse-rgb: 59, 130, 246;
+  --os-section-verse-text: #93C5FD;
+  --os-section-chorus-rgb: 245, 158, 11;
+  --os-section-chorus-text: #FCD34D;
+  --os-section-bridge-rgb: 168, 85, 247;
+  --os-section-bridge-text: #D8B4FE;
+  --os-section-ending-rgb: 244, 63, 94;
+  --os-section-ending-text: #FDA4AF;
+  --os-section-prechorus-rgb: 20, 184, 166;
+  --os-section-prechorus-text: #5EEAD4;
+  --os-section-intro-rgb: 99, 102, 241;
+  --os-section-intro-text: #A5B4FC;
+  /* Slide-label colors on schedule rows and slide cards (the ember spectrum). */
+  --badge-verse: #FFA726;
+  --badge-chorus: #FF5722;
+  --badge-bridge: #FFB74D;
+  --badge-ending: #FF7043;
+  /* The second language in a bilingual (dual) scripture slide; the first uses --os-brand-amber. */
+  --os-lang-secondary: #00E5FF;
+  --os-lang-secondary-rgb: 0, 229, 255;
+  /* Empty slide canvases (no background chosen yet) and the logo override. */
+  --os-canvas-empty: linear-gradient(135deg, #181920, #22232C, #2A2228);
+  --os-canvas-logo: radial-gradient(circle, #2B3A4A 0%, #0D131A 100%);
+  --os-caption-text: #E5E7EB;         /* caption text laid over a photo */
+
+  /* ---- Spacing (4px grid with a 2px half-step for dense controls) ---- */
+  --os-space-1: 2px;
+  --os-space-2: 4px;
+  --os-space-3: 6px;
+  --os-space-4: 8px;
+  --os-space-5: 12px;
+  --os-space-6: 16px;
+  --os-space-7: 20px;
+  --os-space-8: 24px;
+
+  /* ---- Radii ---- */
+  --os-radius-xs: 2px;
+  --os-radius-sm: 4px;   /* controls, chips, rows */
+  --os-radius-md: 6px;   /* cards, menus, popovers */
+  --os-radius-lg: 8px;   /* dialogs */
+  --os-radius-pill: 999px;
+
+  /* ---- Type scale (responsive, like the rest of the console) ---- */
+  --os-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --os-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --os-fs-2xs: clamp(9px, 0.66vw, 10px);       /* badges, kbd */
+  --os-fs-xs: clamp(9.5px, 0.72vw, 10.5px);    /* eyebrows, metadata */
+  --os-fs-sm: clamp(10.5px, 0.8vw, 11.5px);    /* controls, rows, labels (default UI text) */
+  --os-fs-md: clamp(11.5px, 0.86vw, 12.5px);   /* body copy, setting names */
+  --os-fs-lg: clamp(12.5px, 0.95vw, 13.5px);   /* dialog titles, card titles */
+  --os-fs-xl: clamp(14px, 1.1vw, 16px);        /* empty-state / welcome headings */
+  --os-fs-2xl: clamp(17px, 1.4vw, 20px);
+  --os-fw-regular: 400;
+  --os-fw-medium: 500;
+  --os-fw-semibold: 600;
+  --os-fw-bold: 700;
+  --os-lh-tight: 1.25;
+  --os-lh: 1.45;
+
+  /* ---- Control heights ---- */
+  --os-control-h-sm: clamp(22px, 2.7vh, 24px);
+  --os-control-h: clamp(26px, 3.2vh, 30px);
+  --os-control-h-lg: clamp(30px, 3.8vh, 34px);
+
+  /* ---- Elevation ---- */
+  --os-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --os-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --os-shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.45);
+
+  /* ---- Motion: color/opacity only, no bouncing or lifting ---- */
+  --os-dur-fast: 90ms;
+  --os-dur: 140ms;
+  --os-dur-slow: 220ms;
+  --os-ease: cubic-bezier(0.2, 0, 0, 1);
+  --os-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---- Layers (values match what the dialog manager already stacks with) ---- */
+  --os-z-splitter: 25;
+  --os-z-menubar: 100;
+  --os-z-modal: 2000;
+  --os-z-dropdown: 3000;
+  --os-z-popover: 3500;
+  --os-z-modal-nested: 4000;
+  --os-z-confirm: 10000;
+  --os-z-toast: 99999;
+}
+
+/* ---- Touch density ---------------------------------------------------------
+   Phone and tablet pages (remote.html, pairing.html) set data-density="touch" on <html>:
+   the same components, sized for fingers instead of a mouse. */
+:root[data-density="touch"] {
+  --os-fs-2xs: 10px;
+  --os-fs-xs: 11px;
+  --os-fs-sm: 13px;
+  --os-fs-md: 14px;
+  --os-fs-lg: 16px;
+  --os-fs-xl: 18px;
+  --os-fs-2xl: 20px;
+  --os-control-h-sm: 32px;
+  --os-control-h: 44px;
+  --os-control-h-lg: 48px;
+}
