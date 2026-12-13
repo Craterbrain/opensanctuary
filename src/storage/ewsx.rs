@@ -11,6 +11,9 @@ use crate::core::models::{
 };
 use crate::storage::rtf;
 
+/// Shown when only one of EasyWorship 6's two song files is imported.
+const EW6_WORDS_MISSING: &str = "This is half of an EasyWorship 6 song library. Zip Songs.db and SongWords.db together (both are in EasyWorship's Databases/Data folder) and import the zip.";
+
 /// EasyWorship type code to section prefix: 1 → V, 2 → C, 3 → B, 4 → E, 5 → P
 pub fn ew_type_code_to_prefix(type_code: i64) -> &'static str {
     match type_code {
@@ -23,73 +26,10 @@ pub fn ew_type_code_to_prefix(type_code: i64) -> &'static str {
     }
 }
 
-/// EasyWorship 5 `.ews` layout, as found in a real schedule (testdata/ews/test1.ews): after the
-/// "EasyWorship Schedule File Version    5" header, the song count is a u32 at 0x38 and the record size
-/// a u16 at 0x3c; from 0x3e each song is one record (Latin-1 C strings: title at 0, author at 0x133,
-/// copyright at 0x582) followed by a u32 length and that many bytes of zlib-compressed RTF words.
-/// `None` when the numbers don't add up (not this layout), so the caller falls back.
-fn parse_ews_v5_songs(bytes: &[u8]) -> Option<Vec<ScheduleItem>> {
-    use std::io::Read;
-    const AUTHOR: usize = 0x133;
-    const COPYRIGHT: usize = 0x582;
-    let u32_at = |o: usize| bytes.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
-    let count = u32_at(0x38)?;
-    let record = bytes.get(0x3c..0x3e).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize)?;
-    if count == 0 || count > 10_000 || record <= COPYRIGHT {
-        return None;
-    }
-    let latin1 = |b: &[u8]| -> String { b.iter().take_while(|&&c| c != 0).map(|&c| c as char).collect::<String>().trim().to_string() };
-
-    let mut items = Vec::new();
-    let mut pos = 0x3e;
-    for _ in 0..count {
-        let rec = bytes.get(pos..pos + record)?;
-        let len = u32_at(pos + record)?;
-        let compressed = bytes.get(pos + record + 4..pos + record + 4 + len)?;
-        pos += record + 4 + len;
-
-        let mut rtf_bytes = Vec::new();
-        flate2::read::ZlibDecoder::new(compressed).take(crate::storage::media_sniff::MAX_ZIP_TEXT_BYTES).read_to_end(&mut rtf_bytes).ok()?;
-        // RTF is 7-bit ASCII with \'xx escapes; any stray high bytes are Latin-1, like the record strings.
-        let rtf_text: String = rtf_bytes.iter().map(|&c| c as char).collect();
-        let plain = rtf::parse_rtf(&rtf_text).plain_text();
-
-        let title = latin1(&rec[..AUTHOR]);
-        let author = latin1(&rec[AUTHOR..COPYRIGHT]);
-        let copyright = latin1(&rec[COPYRIGHT..]);
-        let (slides, arrangement) = ews_sections_to_slides(&plain);
-        if title.is_empty() && slides.is_empty() {
-            continue;
-        }
-        let ccli = (!copyright.is_empty()).then(|| crate::core::models::CcliMetadata {
-            song_title: Some(title.clone()), author: (!author.is_empty()).then(|| author.clone()), copyright: Some(copyright.clone()), ccli_number: None, public_domain: None,
-        });
-        let slides: Vec<Slide> = slides.into_iter().map(|s| Slide { ccli_metadata: ccli.clone(), ..s }).collect();
-        items.push(ScheduleItem {
-            id: format!("item_{}", uuid::Uuid::new_v4()),
-            title,
-            item_type: "song".to_string(),
-            author_or_ref: author,
-            arrangement,
-            slides,
-            background: None,
-            theme_name: None,
-            is_expanded: false,
-            is_section_header: false,
-            subtitle: None,
-            notes: None,
-            default_slide_duration_seconds: None,
-            slideshow_loop: false,
-            licensed: None,
-        });
-    }
-    Some(items)
-}
-
 /// An EasyWorship song's words as master slides plus the order they're sung in. A section starts at a
 /// line that's just a name ("Verse 1", "Chorus") or after a blank line; a repeated section (the chorus
 /// after every verse) becomes one slide played again, not a copy, so editing it edits every repeat.
-fn ews_sections_to_slides(plain: &str) -> (Vec<Slide>, Vec<crate::core::models::ArrangementEntry>) {
+pub(crate) fn ews_sections_to_slides(plain: &str) -> (Vec<Slide>, Vec<crate::core::models::ArrangementEntry>) {
     let header_name = |line: &str| -> Option<String> {
         let t = line.trim();
         let name = t.trim_end_matches(|c: char| c.is_ascii_digit() || c.is_whitespace()).to_lowercase();
@@ -105,13 +45,30 @@ fn ews_sections_to_slides(plain: &str) -> (Vec<Slide>, Vec<crate::core::models::
             open = false;
         } else {
             if !open {
-                sections.push((None, Vec::new()));
+                // A paragraph after a named section, with no name of its own, is more of that
+                // section (EasyWorship shows it as the section's next slide): keep it there, after a
+                // blank line, so "Verse 1" stays one section instead of gaining a stray "Verse 4".
+                match sections.last_mut() {
+                    Some((Some(_), lines)) if !lines.is_empty() => lines.push(String::new()),
+                    _ => sections.push((None, Vec::new())),
+                }
                 open = true;
             }
             sections.last_mut().unwrap().1.push(line.trim_end().to_string());
         }
     }
 
+    // Numbers a header names ("Verse 2") are taken, so an unnamed paragraph numbered in order
+    // ("Verse 1", a paragraph, then "Verse 2") doesn't end up with the same tag as a named one.
+    let named: Vec<String> = sections
+        .iter()
+        .filter_map(|(h, _)| h.as_deref())
+        .filter(|h| h.chars().any(|c| c.is_ascii_digit()))
+        .map(|h| {
+            let (t, n) = section_id_to_ew_type_and_number(h, 0);
+            format!("{}{}", ew_type_code_to_prefix(t), n)
+        })
+        .collect();
     let mut slides: Vec<Slide> = Vec::new();
     let mut arrangement = Vec::new();
     for (header, lines) in sections.into_iter().filter(|(_, l)| !l.is_empty()) {
@@ -130,7 +87,17 @@ fn ews_sections_to_slides(plain: &str) -> (Vec<Slide>, Vec<crate::core::models::
         let index = match existing {
             Some(i) => i,
             None => {
-                let number = explicit_number.unwrap_or_else(|| slides.iter().filter(|s| s.tag.as_deref().is_some_and(|t| t.starts_with(prefix))).count() as i64 + 1);
+                let number = explicit_number.unwrap_or_else(|| {
+                    let taken = |n: i64| {
+                        let tag = format!("{prefix}{n}");
+                        named.contains(&tag) || slides.iter().any(|s| s.tag.as_deref() == Some(tag.as_str()))
+                    };
+                    let mut n = slides.iter().filter(|s| s.tag.as_deref().is_some_and(|t| t.starts_with(prefix))).count() as i64 + 1;
+                    while taken(n) {
+                        n += 1;
+                    }
+                    n
+                });
                 let label = ew_type_code_to_label(type_code, number);
                 slides.push(Slide { text, header: Some(label.clone()), label: Some(label), tag: Some(format!("{prefix}{number}")), ..Default::default() });
                 slides.len() - 1
@@ -139,6 +106,64 @@ fn ews_sections_to_slides(plain: &str) -> (Vec<Slide>, Vec<crate::core::models::
         arrangement.push(crate::core::models::ArrangementEntry { section_id: slides[index].tag.clone().unwrap(), source_slide_index: index, background_override: None });
     }
     (slides, arrangement)
+}
+
+/// Reads a zip entry, overlooking a wrong CRC. EasyWorship 7 writes main.db into its `.ewsx` with a
+/// checksum that doesn't match the data (seen in OpenLP's tests/resources/songs/easyworship/
+/// test1.ewsx, and OpenLP reads it without checking either), so a strict read loses the schedule.
+/// Only stored and deflated entries are read this way, and never more than `MAX_ZIP_DB_BYTES`.
+fn read_zip_entry_lenient<R: Read + Seek>(archive: &mut ZipArchive<R>, index: usize) -> Option<Vec<u8>> {
+    use crate::storage::media_sniff::{read_capped_bytes, MAX_ZIP_DB_BYTES};
+    if let Ok(mut file) = archive.by_index(index) {
+        if let Ok(bytes) = read_capped_bytes(&mut file, MAX_ZIP_DB_BYTES) {
+            return Some(bytes);
+        }
+    }
+    let raw = archive.by_index_raw(index).ok()?;
+    match raw.compression() {
+        zip::CompressionMethod::Stored => read_capped_bytes(raw, MAX_ZIP_DB_BYTES).ok(),
+        zip::CompressionMethod::Deflated => read_capped_bytes(flate2::read::DeflateDecoder::new(raw), MAX_ZIP_DB_BYTES).ok(),
+        _ => None,
+    }
+}
+
+/// Names and orders a song's slides by the section names EasyWorship 7 hides at the top of each one
+/// ("Verse 1", "Chorus"): a section sung again with the same words becomes one slide played again,
+/// like the `.ews` reader does, and the arrangement keeps the order they're sung in.
+fn label_song_sections(item: &mut ScheduleItem, hidden_labels: &[Option<String>]) {
+    let old = std::mem::take(&mut item.slides);
+    let mut arrangement = Vec::new();
+    for (slide, hidden) in old.into_iter().zip(hidden_labels.iter().chain(std::iter::repeat(&None))) {
+        let named = hidden.as_deref().filter(|h| !h.trim().is_empty());
+        let (type_code, explicit) = match named {
+            Some(h) => {
+                let (t, n) = section_id_to_ew_type_and_number(h, 0);
+                (t, h.chars().any(|c| c.is_ascii_digit()).then_some(n))
+            }
+            None => (1, None),
+        };
+        let prefix = ew_type_code_to_prefix(type_code);
+        let existing = item.slides.iter().position(|s| s.text == slide.text && s.tag.as_deref().is_some_and(|t| t.starts_with(prefix)));
+        let index = match existing {
+            Some(i) => i,
+            None => {
+                let mut number = explicit.unwrap_or_else(|| item.slides.iter().filter(|s| s.tag.as_deref().is_some_and(|t| t.starts_with(prefix))).count() as i64 + 1);
+                while explicit.is_none() && item.slides.iter().any(|s| s.tag.as_deref() == Some(format!("{prefix}{number}").as_str())) {
+                    number += 1;
+                }
+                let label = ew_type_code_to_label(type_code, number);
+                let header = match slide.header.as_deref() {
+                    // The header was only the generic label; a real title element stays.
+                    Some(h) if h.starts_with("Verse ") || h.starts_with("Slide ") => Some(label.clone()),
+                    other => other.map(str::to_string),
+                };
+                item.slides.push(Slide { header, label: Some(label), tag: Some(format!("{prefix}{number}")), ..slide });
+                item.slides.len() - 1
+            }
+        };
+        arrangement.push(ArrangementEntry { section_id: item.slides[index].tag.clone().unwrap_or_default(), source_slide_index: index, background_override: None });
+    }
+    item.arrangement = arrangement;
 }
 
 /// EasyWorship type code to section label
@@ -641,7 +666,7 @@ impl EwsxManager {
     pub fn load_schedule_from_bytes_with_media_dir(bytes: &[u8], title_hint: &str, media_dir: &Path) -> Result<Schedule, String> {
         // 1. Try EasyWorship legacy .ews binary format (Version 5/6)
         if bytes.starts_with(b"EasyWorship Schedule File") {
-            return Self::parse_ews_binary(bytes, title_hint);
+            return Self::parse_ews_binary(bytes, title_hint, media_dir);
         }
 
         // 2. Try raw SQLite DB (starts with "SQLite format 3\0")
@@ -665,25 +690,27 @@ impl EwsxManager {
 
             // B. Check for native EasyWorship main.db (or any .db database inside zip)
             for db_name in &["main.db", "Songs.db", "songs.db", "schedule.db", "presentation.db"] {
-                if let Ok(mut db_file) = archive.by_name(db_name) {
-                    if let Ok(db_bytes) = crate::storage::media_sniff::read_capped_bytes(&mut db_file, crate::storage::media_sniff::MAX_ZIP_DB_BYTES) {
-                        if let Ok(sched) = Self::parse_ewsx_sqlite(&db_bytes, title_hint) {
-                            return Ok(sched);
-                        }
+                if let Some(db_bytes) = archive.index_for_name(db_name).and_then(|i| read_zip_entry_lenient(&mut archive, i)) {
+                    if let Ok(sched) = Self::parse_ewsx_sqlite(&db_bytes, title_hint) {
+                        return Ok(sched);
                     }
                 }
             }
 
+            // An EasyWorship 6 song library zipped up: Songs.db holds the songs, SongWords.db
+            // their words, joined on song_id (OpenLP easyworship.py `import_db`).
+            if let Some(sched) = Self::parse_ew6_song_library(&mut archive, title_hint) {
+                return Ok(sched);
+            }
+
             // Also search all files in archive ending with .db or .sqlite
             for i in 0..archive.len() {
-                if let Ok(mut file) = archive.by_index(i) {
-                    // A non-UTF-8 entry name can't match any of the patterns below either way.
-                    let name = file.name().unwrap_or_default().to_lowercase();
-                    if name.ends_with(".db") || name.ends_with(".sqlite") {
-                        if let Ok(db_bytes) = crate::storage::media_sniff::read_capped_bytes(&mut file, crate::storage::media_sniff::MAX_ZIP_DB_BYTES) {
-                            if let Ok(sched) = Self::parse_ewsx_sqlite(&db_bytes, title_hint) {
-                                return Ok(sched);
-                            }
+                // A non-UTF-8 entry name can't match any of the patterns below either way.
+                let name = archive.name_for_index(i).and_then(|n| n.ok()).map(|n| n.to_lowercase()).unwrap_or_default();
+                if name.ends_with(".db") || name.ends_with(".sqlite") {
+                    if let Some(db_bytes) = read_zip_entry_lenient(&mut archive, i) {
+                        if let Ok(sched) = Self::parse_ewsx_sqlite(&db_bytes, title_hint) {
+                            return Ok(sched);
                         }
                     }
                 }
@@ -759,6 +786,114 @@ impl EwsxManager {
         }
 
         Err("No valid schedule data found in uploaded file".to_string())
+    }
+
+    /// An EasyWorship 6 song library: `Songs.db` (table `song`) and `SongWords.db` (table `word`,
+    /// RTF words per `song_id`), from EasyWorship's `Databases/Data` folder zipped up together.
+    /// Schema as in OpenLP's tests/resources/songs/easyworship/ew6 and easyworship.py `import_db`.
+    /// `None` when the zip doesn't hold both files.
+    fn parse_ew6_song_library<R: Read + Seek>(archive: &mut ZipArchive<R>, title_hint: &str) -> Option<Schedule> {
+        let find = |archive: &ZipArchive<R>, wanted: &str| {
+            (0..archive.len()).find(|&i| {
+                archive.name_for_index(i).and_then(|n| n.ok()).is_some_and(|n| {
+                    n.rsplit(['/', '\\']).next().is_some_and(|base| base.eq_ignore_ascii_case(wanted))
+                })
+            })
+        };
+        let songs_idx = find(archive, "Songs.db")?;
+        let words_idx = find(archive, "SongWords.db")?;
+        let songs_bytes = read_zip_entry_lenient(archive, songs_idx)?;
+        let words_bytes = read_zip_entry_lenient(archive, words_idx)?;
+        let open = |bytes: &[u8]| -> Option<(NamedTempFile, Connection)> {
+            let mut tmp = NamedTempFile::new().ok()?;
+            tmp.write_all(bytes).ok()?;
+            let conn = Connection::open(tmp.path()).ok()?;
+            Some((tmp, conn))
+        };
+        let (_songs_tmp, songs) = open(&songs_bytes)?;
+        let (_words_tmp, words) = open(&words_bytes)?;
+
+        let cols: Vec<String> = songs
+            .prepare("PRAGMA table_info(song);").ok()?
+            .query_map([], |r| r.get::<_, String>(1)).ok()?
+            .filter_map(Result::ok)
+            .collect();
+        let col = |name: &str| if cols.iter().any(|c| c.eq_ignore_ascii_case(name)) { name.to_string() } else { "''".to_string() };
+        let sql = format!(
+            "SELECT rowid, title, author, {}, {}, {} FROM song ORDER BY rowid;",
+            col("copyright"), col("administrator"), col("reference_number")
+        );
+        let mut stmt = songs.prepare(&sql).ok()?;
+        let rows: Vec<(i64, String, String, String, String, String)> = stmt
+            .query_map([], |r| {
+                let text = |i: usize| r.get::<_, Option<String>>(i).map(|v| v.unwrap_or_default().trim().to_string());
+                Ok((r.get::<_, i64>(0)?, text(1)?, text(2)?, text(3)?, text(4)?, text(5)?))
+            }).ok()?
+            .filter_map(Result::ok)
+            .collect();
+
+        let mut schedule = Schedule {
+            id: format!("sched_{}", uuid::Uuid::new_v4()),
+            title: title_hint.to_string(),
+            items: Vec::new(),
+            selected_item_index: None,
+            is_modified: false,
+            schedule_version: 0,
+        };
+        for (song_id, title, author, copyright, admin, reference) in rows {
+            let rtf_words: Option<String> = words
+                .query_row("SELECT words FROM word WHERE song_id = ?1 LIMIT 1;", [song_id], |r| r.get(0))
+                .ok();
+            let Some(rtf_words) = rtf_words else { continue };
+            let text = if rtf_words.trim_start().starts_with("{\\rtf") {
+                rtf::parse_rtf(&rtf_words).text_with_blank_lines()
+            } else {
+                rtf_words.replace("\r\n", "\n")
+            };
+            let (mut slides, arrangement) = ews_sections_to_slides(&text);
+            if slides.is_empty() {
+                continue;
+            }
+            let copyright = match (copyright.is_empty(), admin.is_empty()) {
+                (_, true) => copyright,
+                (true, false) => format!("Administered by {admin}"),
+                (false, false) => format!("{copyright}, Administered by {admin}"),
+            };
+            if !copyright.is_empty() || !reference.is_empty() {
+                let ccli = crate::core::models::CcliMetadata {
+                    song_title: Some(title.clone()),
+                    author: (!author.is_empty()).then(|| author.clone()),
+                    copyright: (!copyright.is_empty()).then_some(copyright),
+                    ccli_number: (!reference.is_empty()).then_some(reference),
+                    public_domain: None,
+                };
+                for slide in &mut slides {
+                    slide.ccli_metadata = Some(ccli.clone());
+                }
+            }
+            schedule.items.push(ScheduleItem {
+                id: format!("item_{}", uuid::Uuid::new_v4()),
+                title: if title.is_empty() { "Untitled Song".to_string() } else { title },
+                item_type: "song".to_string(),
+                subtitle: (!author.is_empty()).then(|| author.clone()),
+                author_or_ref: author,
+                arrangement,
+                slides,
+                background: None,
+                theme_name: None,
+                is_expanded: false,
+                is_section_header: false,
+                notes: None,
+                default_slide_duration_seconds: None,
+                slideshow_loop: false,
+                licensed: None,
+            });
+        }
+        if schedule.items.is_empty() {
+            return None;
+        }
+        schedule.selected_item_index = Some(0);
+        Some(schedule)
     }
 
     /// Parse EasyWorship main.db SQLite database
@@ -1015,21 +1150,33 @@ impl EwsxManager {
         };
 
         if let Some(ref p_tbl) = pres_tbl {
-            let sql = format!("SELECT rowid, title, author, presentation_type FROM \"{}\" ORDER BY rowid ASC;", p_tbl);
+            // copyright / administrator / reference_number (the song number EasyWorship's CCLI
+            // field holds) are in real EasyWorship 7 files but not in every writer's.
+            let p_cols = get_cols(p_tbl);
+            let opt_col = |name: &str| if p_cols.iter().any(|c| c.eq_ignore_ascii_case(name)) { format!("\"{name}\"") } else { "NULL".to_string() };
+            let sql = format!(
+                "SELECT rowid, title, author, presentation_type, {}, {}, {} FROM \"{}\" ORDER BY rowid ASC;",
+                opt_col("copyright"), opt_col("administrator"), opt_col("reference_number"), p_tbl
+            );
             if let Ok(mut pres_stmt) = conn.prepare(&sql) {
                 let pres_rows = pres_stmt.query_map([], |row| {
+                    let text = |i: usize| -> String {
+                        row.get::<_, Option<String>>(i).ok().flatten().unwrap_or_default().trim().to_string()
+                    };
                     Ok((
                         row.get::<_, i64>(0)?,
                         row.get::<_, Option<String>>(1)?,
                         row.get::<_, Option<String>>(2)?,
                         row.get::<_, Option<i32>>(3)?,
+                        (text(4), text(5), text(6)),
                     ))
                 }).map_err(|e| e.to_string())?;
 
                 for p_res in pres_rows {
-                    let (rowid, title_opt, author_opt, p_type) = p_res.map_err(|e| e.to_string())?;
-                    // Skip EasyWorship themes / master templates (type 12)
-                    if p_type == Some(12) {
+                    let (rowid, title_opt, author_opt, p_type, (copyright, admin, reference)) = p_res.map_err(|e| e.to_string())?;
+                    // Not schedule content: EasyWorship 7 keeps its "Global" settings (11), themes /
+                    // master templates (12) and the "Blank" slide (13) in the same table.
+                    if matches!(p_type, Some(11) | Some(12) | Some(13)) {
                         continue;
                     }
                     let title = title_opt.unwrap_or_else(|| "Untitled Item".to_string());
@@ -1063,6 +1210,8 @@ impl EwsxManager {
                         apply_backgrounds_to_slides(&mut item.slides, rowid);
                     }
 
+                    // The section name EasyWorship 7 hides at the top of each song slide, per slide.
+                    let mut hidden_labels: Vec<Option<String>> = Vec::new();
                     // If no slides loaded from Verses table, extract per-slide from slide + element + resource_text/resource_image
                     if item.slides.is_empty() && find_table("slide").is_some() {
                         let s_cols = get_cols("slide");
@@ -1101,6 +1250,7 @@ impl EwsxManager {
                                 let mut body_texts: Vec<String> = Vec::new();
                                 let mut slide_elements: Vec<SlideElement> = Vec::new();
                                 let mut bg_resource_id: Option<i64> = None;
+                                let mut hidden_label: Option<String> = None;
 
                                 if let Ok(mut elem_stmt) = conn.prepare(elem_query) {
                                     if let Ok(elem_rows) = elem_stmt.query_map([s_id], |erow| {
@@ -1139,6 +1289,9 @@ impl EwsxManager {
                                                 }
                                                 if let Some(rtf_str) = rtf_opt {
                                                     let doc = rtf::parse_rtf(&rtf_str);
+                                                    if el_style == 4 && hidden_label.is_none() {
+                                                        hidden_label = doc.hidden_paragraphs.first().cloned();
+                                                    }
                                                     let clean = doc.plain_text();
                                                     if !clean.is_empty() {
                                                         let el_x = raw_x.unwrap_or(0.05);
@@ -1225,7 +1378,30 @@ impl EwsxManager {
                                 }
 
                                 item.slides.push(slide);
+                                hidden_labels.push(hidden_label);
                             }
+                        }
+                    }
+
+                    if item.item_type == "song" && hidden_labels.iter().any(Option::is_some) {
+                        label_song_sections(&mut item, &hidden_labels);
+                    }
+
+                    if item.item_type == "song" && (!copyright.is_empty() || !reference.is_empty()) {
+                        let copyright = match (copyright.is_empty(), admin.is_empty()) {
+                            (_, true) => copyright.clone(),
+                            (true, false) => format!("Administered by {admin}"),
+                            (false, false) => format!("{copyright}, Administered by {admin}"),
+                        };
+                        let ccli = crate::core::models::CcliMetadata {
+                            song_title: Some(title.clone()),
+                            author: (!author.is_empty()).then(|| author.clone()),
+                            copyright: (!copyright.is_empty()).then_some(copyright),
+                            ccli_number: (!reference.is_empty()).then(|| reference.clone()),
+                            public_domain: None,
+                        };
+                        for slide in item.slides.iter_mut().filter(|s| s.ccli_metadata.is_none()) {
+                            slide.ccli_metadata = Some(ccli.clone());
                         }
                     }
 
@@ -1246,8 +1422,8 @@ impl EwsxManager {
                         });
                     }
 
-                    // Check PlayOrder table
-                    if let Some(ref po_tbl) = playorder_tbl {
+                    // Check PlayOrder table (unless the song's own section names already gave the order)
+                    if let (Some(po_tbl), true) = (playorder_tbl.as_ref(), item.arrangement.is_empty()) {
                         let po_cols = get_cols(po_tbl);
                         let id_col = po_cols.iter().find(|c| c.eq_ignore_ascii_case("presentation_id") || c.eq_ignore_ascii_case("song_id"));
                         let id_filter = id_col.map(|c| (c.as_str(), rowid));
@@ -1261,6 +1437,9 @@ impl EwsxManager {
                     schedule.items.push(item);
                 }
             }
+        } else if song_tbl.is_some() && verses_tbl.is_none() && song_tbl.as_deref().is_some_and(|t| get_cols(t).iter().any(|c| c.eq_ignore_ascii_case("song_item_uid"))) {
+            // EasyWorship 6 keeps the words in a second file, so this one alone has titles only.
+            return Err(EW6_WORDS_MISSING.to_string());
         } else if let Some(ref s_tbl) = song_tbl {
             let sql = format!("SELECT rowid, title, author FROM \"{}\" ORDER BY rowid ASC;", s_tbl);
             if let Ok(mut song_stmt) = conn.prepare(&sql) {
@@ -1378,6 +1557,10 @@ impl EwsxManager {
             schedule.items.push(item);
         }
 
+        if schedule.items.is_empty() && find_table("word").is_some_and(|t| get_cols(&t).iter().any(|c| c.eq_ignore_ascii_case("song_id"))) {
+            return Err(EW6_WORDS_MISSING.to_string());
+        }
+
         if !schedule.items.is_empty() {
             schedule.selected_item_index = Some(0);
         }
@@ -1386,7 +1569,7 @@ impl EwsxManager {
     }
 
     /// Parse legacy EasyWorship .ews (Version 5/6 binary stream)
-    fn parse_ews_binary(bytes: &[u8], title_hint: &str) -> Result<Schedule, String> {
+    fn parse_ews_binary(bytes: &[u8], title_hint: &str, media_dir: &Path) -> Result<Schedule, String> {
         let mut schedule = Schedule {
             id: format!("sched_{}", uuid::Uuid::new_v4()),
             title: title_hint.to_string(),
@@ -1396,10 +1579,9 @@ impl EwsxManager {
             schedule_version: 0,
         };
 
-        // A real EasyWorship 5 schedule: a fixed record per song, each followed by its words as
-        // zlib-compressed RTF (testdata/ews/test1.ews). The scans below predate this and never found
-        // those words, importing every real file as one placeholder slide named after the file.
-        if let Some(items) = parse_ews_v5_songs(bytes) {
+        // A real EasyWorship schedule: fixed records, then each entry's content (see ews_schedule).
+        // The scan below predates it and only finds uncompressed RTF, which real files never have.
+        if let Some(items) = crate::storage::ews_schedule::parse_ews_schedule(bytes, media_dir) {
             if !items.is_empty() {
                 schedule.items = items;
                 schedule.selected_item_index = Some(0);

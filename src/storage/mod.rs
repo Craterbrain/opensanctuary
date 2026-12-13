@@ -2,6 +2,7 @@ pub mod bible_import;
 pub mod bundle;
 pub mod db;
 pub mod emf;
+pub mod ews_schedule;
 pub mod ewsx;
 pub mod freeshow_import;
 pub mod freeshow_show_import;

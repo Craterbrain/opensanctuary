@@ -2862,8 +2862,11 @@ fn test_ews_import_of_a_real_easyworship_5_schedule() {
     assert_eq!(song.slides[0].text.lines().next(), Some("Vi pløjed og vi så'de"), "lyrics, not the section name, start each slide");
     assert_eq!(song.slides[1].text.lines().next(), Some("Alle gode gaver"));
     assert_eq!(song.slides[0].text.lines().count(), 8);
-    let copyright = song.slides[0].ccli_metadata.as_ref().and_then(|m| m.copyright.as_deref());
-    assert_eq!(copyright, Some("Den Danske"), "the record's copyright field rides along for CCLI reporting");
+    // "Den Danske" is the record's song number field (offset 1410), which EasyWorship uses as the CCLI
+    // number; the copyright field (358) is empty in this file.
+    let ccli = song.slides[0].ccli_metadata.as_ref().expect("the song number rides along for CCLI reporting");
+    assert_eq!(ccli.ccli_number.as_deref(), Some("Den Danske"));
+    assert_eq!(ccli.copyright, None);
 }
 
 /// Real decks from the web (Apache POI's test corpus, kept in `$OS_TEST_DOCS/poi-pptx/`, see

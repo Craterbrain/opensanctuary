@@ -16,6 +16,7 @@ describe("Schedule Drop Utilities", () => {
     expect(isSupportedScheduleFile("bundle.osz")).toBe(true);
     expect(isSupportedScheduleFile("BUNDLE.OSZ")).toBe(true);
     expect(isSupportedScheduleFile("export.json")).toBe(true);
+    expect(isSupportedScheduleFile("EasyWorship songs.zip")).toBe(true);
 
     expect(isSupportedScheduleFile("image.png")).toBe(false);
     expect(isSupportedScheduleFile("song.txt")).toBe(false);
@@ -27,6 +28,7 @@ describe("Schedule Drop Utilities", () => {
     expect(isBinaryScheduleFile("legacy.ews")).toBe(true);
     expect(isBinaryScheduleFile("presentation.ewpx")).toBe(true);
     expect(isBinaryScheduleFile("bundle.osz")).toBe(true);
+    expect(isBinaryScheduleFile("EasyWorship songs.zip")).toBe(true);
 
     expect(isBinaryScheduleFile("service.osj")).toBe(false);
     expect(isBinaryScheduleFile("export.json")).toBe(false);

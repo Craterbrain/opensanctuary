@@ -43,9 +43,30 @@ pub struct RtfDocument {
     /// per text element, not per RTF paragraph.
     pub alignment: Option<String>,
     pub has_bullets: bool,
+    /// Text of paragraphs EasyWorship 6/7 marks `\sdparawysiwghidden`: the section name
+    /// ("Verse 1", "Chorus") it keeps at the top of a song slide but never shows. Kept out of
+    /// `runs`, so it is neither projected nor counted as lyrics.
+    pub hidden_paragraphs: Vec<String>,
 }
 
 impl RtfDocument {
+    /// Like [`Self::plain_text`], but a run of empty lines stays as one empty line: song words
+    /// use it to mark where one slide ends and the next begins.
+    pub fn text_with_blank_lines(&self) -> String {
+        let joined: String = self.runs.iter().map(|r| r.text.as_str()).collect();
+        let mut out: Vec<&str> = Vec::new();
+        for line in joined.lines().map(str::trim) {
+            if line.is_empty() && out.last().is_none_or(|l| l.is_empty()) {
+                continue;
+            }
+            out.push(line);
+        }
+        while out.last() == Some(&"") {
+            out.pop();
+        }
+        out.join("\n")
+    }
+
     /// Flattens all runs' text back into one plain string, collapsing the runs of blank
     /// paragraph lines RTF exporters commonly leave behind (matches the cleanup the old
     /// plain-text-only `strip_rtf` applied, so callers that just want text see the same result).
@@ -167,7 +188,7 @@ fn resolve_run(text: String, st: &CharState, font_table: &HashMap<i32, String>, 
 /// declared via `\ansicpg1252`) to its Unicode codepoint. Only the 0x80-0x9F range actually
 /// differs from Latin-1/ISO-8859-1 (smart quotes, em/en dashes, ellipsis, etc.) — everything
 /// else maps 1:1.
-fn cp1252_to_char(byte: u8) -> char {
+pub(crate) fn cp1252_to_char(byte: u8) -> char {
     match byte {
         0x80 => '\u{20AC}', 0x82 => '\u{201A}', 0x83 => '\u{0192}', 0x84 => '\u{201E}',
         0x85 => '\u{2026}', 0x86 => '\u{2020}', 0x87 => '\u{2021}', 0x88 => '\u{02C6}',
@@ -212,10 +233,31 @@ pub fn parse_rtf(rtf: &str) -> RtfDocument {
     let mut doc_bullet_glyph: Option<char> = None;
     let mut bullet_emitted_for_para = false;
 
+    // Inside an EasyWorship hidden paragraph (`\sdparawysiwghidden`) text goes to `hidden_text`, not a run.
+    let mut hidden_para = false;
+    let mut hidden_text = String::new();
+    let mut hidden_paragraphs: Vec<String> = Vec::new();
+
     macro_rules! flush {
         () => {
             if !current_text.is_empty() {
-                runs.push(resolve_run(std::mem::take(&mut current_text), &current_state, &font_table, &color_table));
+                if hidden_para {
+                    hidden_text.push_str(&std::mem::take(&mut current_text));
+                } else {
+                    runs.push(resolve_run(std::mem::take(&mut current_text), &current_state, &font_table, &color_table));
+                }
+            }
+        };
+    }
+    macro_rules! end_hidden_para {
+        () => {
+            if hidden_para {
+                flush!();
+                hidden_para = false;
+                let t = std::mem::take(&mut hidden_text).trim().to_string();
+                if !t.is_empty() {
+                    hidden_paragraphs.push(t);
+                }
             }
         };
     }
@@ -374,15 +416,28 @@ pub fn parse_rtf(rtf: &str) -> RtfDocument {
                         }
 
                         match word.as_str() {
+                            "par" if hidden_para => {
+                                end_hidden_para!();
+                                in_bullet = false;
+                                bullet_emitted_for_para = false;
+                                custom_bullet = doc_bullet_glyph;
+                            }
                             "par" | "line" => {
-                                if dest == Dest::Normal {
+                                if dest == Dest::Normal && !hidden_para {
                                     current_text.push('\n');
                                 }
                                 in_bullet = false;
                                 bullet_emitted_for_para = false;
                                 custom_bullet = doc_bullet_glyph;
                             }
+                            "sdparawysiwghidden" => {
+                                if dest == Dest::Normal {
+                                    flush!();
+                                    hidden_para = true;
+                                }
+                            }
                             "pard" => {
+                                end_hidden_para!();
                                 in_bullet = false;
                                 bullet_emitted_for_para = false;
                                 custom_bullet = doc_bullet_glyph;
@@ -527,11 +582,18 @@ pub fn parse_rtf(rtf: &str) -> RtfDocument {
     }
 
     flush!();
+    if hidden_para {
+        let t = hidden_text.trim().to_string();
+        if !t.is_empty() {
+            hidden_paragraphs.push(t);
+        }
+    }
 
     RtfDocument {
         runs,
         alignment: alignment.or(pending_alignment),
         has_bullets,
+        hidden_paragraphs,
     }
 }
 
@@ -791,5 +853,18 @@ mod tests {
         let doc = parse_rtf(rtf);
         assert!(doc.has_bullets);
         assert_eq!(doc.plain_text(), "Title Here\n• Bullet item");
+    }
+
+    #[test]
+    fn easyworship_hidden_section_label_is_kept_out_of_the_lyrics() {
+        // Shape of an EasyWorship 7 song slide (resource_text.rtf in an .ewsx main.db): the
+        // first paragraph names the section and is marked hidden, the rest are lyrics.
+        let rtf = "{\\rtf1\\ansi\\deff0\\sdeasyworship2\r\n{\\fonttbl{\\f0 Tahoma;}}\r\n{\\colortbl ;}\r\n\
+{\\pard\\sdparawysiwghidden\\qc\\qdef\\plain\\fs40 Verse 1\\par}\r\n\
+{\\pard\\qc\\qdef\\plain\\fs40 Vi pl\\u248?jed og vi s\\u229?'de\\par}\r\n\
+{\\pard\\qc\\qdef\\plain\\fs40 vor s\\u230?d i sorten jord,\\par}\r\n}";
+        let doc = parse_rtf(rtf);
+        assert_eq!(doc.hidden_paragraphs, vec!["Verse 1".to_string()]);
+        assert_eq!(doc.plain_text(), "Vi pløjed og vi så'de\nvor sæd i sorten jord,");
     }
 }
