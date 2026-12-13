@@ -166,7 +166,7 @@ fn entry_background(entry: &[u8], media_dir: &Path) -> Option<(String, SlideBack
             let hex = format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
             Some((hex.clone(), SlideBackground::Solid(hex)))
         }
-        kind @ (2 | 3 | 4) => {
+        kind @ 2..=4 => {
             let path = cstr(entry, 536, 255);
             let name = path.rsplit(['\\', '/']).next()?.trim();
             if name.is_empty() || name == "." || name == ".." || !media_dir.join(name).is_file() {
