@@ -36,14 +36,15 @@ describe('Mobile remote: labels', () => {
     expect(getItemTypeIcon('custom')).toBe('📄');
   });
 
-  test('section tags map to colour classes by their first letter', () => {
-    expect(getTagClass('V1')).toBe('tag-v');
-    expect(getTagClass('verse 2')).toBe('tag-v');
-    expect(getTagClass('Chorus 2')).toBe('tag-c');
-    expect(getTagClass('Bridge')).toBe('tag-b');
-    expect(getTagClass('Pre-Chorus')).toBe('tag-p');
-    expect(getTagClass('Ending')).toBe('tag-e');
-    expect(getTagClass('Intro')).toBe('tag-i');
+  test('section tags map to the shared section-tag classes', () => {
+    expect(getTagClass('V1')).toBe('os-section-tag--verse');
+    expect(getTagClass('verse 2')).toBe('os-section-tag--verse');
+    expect(getTagClass('Chorus 2')).toBe('os-section-tag--chorus');
+    expect(getTagClass('Bridge')).toBe('os-section-tag--bridge');
+    expect(getTagClass('Pre-Chorus')).toBe('os-section-tag--prechorus');
+    expect(getTagClass('Ending')).toBe('os-section-tag--ending');
+    expect(getTagClass('Intro')).toBe('os-section-tag--intro');
+    expect(getTagClass('Outro')).toBe('os-section-tag--ending');
     expect(getTagClass('Tag')).toBe('');
     expect(getTagClass('')).toBe('');
   });

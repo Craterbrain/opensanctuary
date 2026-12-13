@@ -56,7 +56,7 @@ describe('color themes', () => {
   });
 
   test('the orange theme matches the stylesheet defaults', () => {
-    const css = readFileSync(join(import.meta.dir, '..', 'style.css'), 'utf8');
+    const css = readFileSync(join(import.meta.dir, '..', 'tokens.css'), 'utf8');
     const c = getThemeColors('orange');
     expect(css).toContain(`--os-brand-primary: ${c.primary};`);
     expect(css).toContain(`--os-brand-amber: ${c.highlight};`);

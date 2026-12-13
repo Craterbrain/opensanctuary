@@ -880,13 +880,13 @@ function renderBackgroundSettings(content: HTMLElement) {
     const frames = patternFrameCount(meta.key);
     const loop = patternLoopSec(meta.key);
     const status = document.createElement('span');
-    status.className = 'pattern-status';
+    status.className = 'os-status-text pattern-status';
     const refresh = () => {
       status.textContent = '';
-      status.className = 'pattern-status';
+      status.className = 'os-status-text pattern-status';
       fetch(`/api/pattern-cache/lookup?key=${encodeURIComponent(meta.key)}&rev=${patternRevision(meta.key)}`)
         .then(r => (r.ok ? r.json() : null)).then(j => {
-          if (j && j.url) { status.textContent = 'Rendered'; status.classList.add('is-ready'); }
+          if (j && j.url) { status.textContent = 'Rendered'; status.classList.add('os-status-text--success'); }
         }).catch(() => {});
     };
     rows.push({ refresh });
@@ -908,7 +908,7 @@ function renderBackgroundSettings(content: HTMLElement) {
       `${Math.round(loop)} s loop · ${frames} frames${patternPrerenderable(meta.key) && !patternAutoPrerender(meta.key) ? ' · only renders when set to Always' : ''}`,
       wrap);
     const badge = document.createElement('span');
-    badge.className = `cost-badge cost-${meta.cost ?? 'light'}`;
+    badge.className = `os-badge os-badge--${meta.cost === 'heavy' ? 'danger' : meta.cost === 'medium' ? 'warning' : 'success'} cost-badge cost-${meta.cost ?? 'light'}`;
     badge.textContent = meta.cost === 'heavy' ? 'Heavy' : meta.cost === 'medium' ? 'Medium' : 'Light';
     badge.title = 'How demanding it is to draw live';
     r.querySelector('.form-label')?.appendChild(badge);
@@ -1671,7 +1671,8 @@ function renderNetworkSettings(content: HTMLElement) {
   setupStatus.style.display = 'none';
   const setupLog = document.createElement('pre');
   setupLog.id = 'network-local-https-log';
-  setupLog.style.cssText = 'display:none;max-height:260px;overflow:auto;margin-top:8px;padding:8px;background:#0b0b0e;color:#d8d8e0;font:12px/1.4 monospace;white-space:pre-wrap;border-radius:4px';
+  setupLog.className = 'os-code-box os-code-box--log';
+  setupLog.style.display = 'none';
 
   for (const el of [setupDomain, setupToken]) {
     const row = document.createElement('div');

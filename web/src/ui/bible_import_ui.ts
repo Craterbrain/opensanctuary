@@ -5,6 +5,7 @@ import { errorMessage } from '../core/ui_utils.ts';
 import { showToast } from '../core/ui_utils';
 import { dialogManager, registerModalReset, showConfirmDialog } from './dialog_manager.ts';
 import { hostTokenHeader } from '../core/host_session.ts';
+import { setStatus } from './status_text.ts';
 
 export interface InstalledBible {
   abbreviation: string;
@@ -96,8 +97,7 @@ export function initBibleImportCard(onInstalled: () => void): void {
   const say = (text: string, kind: 'info' | 'ok' | 'error') => {
     if (!status) return;
     status.style.display = 'block';
-    status.style.color = kind === 'ok' ? 'var(--os-success-text)' : kind === 'error' ? 'var(--os-danger-text)' : 'var(--text-dim)';
-    status.textContent = text;
+    setStatus(status, kind === 'ok' ? 'success' : kind === 'error' ? 'danger' : 'muted', text);
   };
   const finish = (o: BibleImportOutcome) => {
     say(o.message, o.ok ? 'ok' : 'error');

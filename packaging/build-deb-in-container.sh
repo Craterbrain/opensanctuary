@@ -66,7 +66,7 @@ STAGE=target/linux-tarball-stage
 rm -rf "$STAGE"
 mkdir -p "$STAGE/web/dist" "$STAGE/web/plugins" "$STAGE/tv-client"
 cp target/release/os-next "$STAGE/opensanctuary"
-for f in index.html live.html stage.html remote.html pairing.html style.css favicon.svg favicon.ico favicon.png logo-banner.svg; do
+for f in index.html live.html stage.html remote.html pairing.html tokens.css components.css style.css favicon.svg favicon.ico favicon.png logo-banner.svg; do
   cp "web/$f" "$STAGE/web/$f"
 done
 cp web/dist/*.js "$STAGE/web/dist/"

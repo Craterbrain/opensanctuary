@@ -205,9 +205,14 @@ export function renderSnapshot(snapshot: StateSnapshot) {
   }
 
   // Overrides
-  if (btnBlack) btnBlack.classList.toggle('active-black', !!state.is_blackout);
-  if (btnClear) btnClear.classList.toggle('active-clear', !state.is_blackout && !!state.is_clear_text);
-  if (btnLogo) btnLogo.classList.toggle('active-logo', !state.is_blackout && !!state.is_logo_override);
+  // `active` turns on the shared override colors (os-override in components.css); the
+  // active-* names stay as hooks for tests.
+  const blackOn = !!state.is_blackout;
+  const clearOn = !state.is_blackout && !!state.is_clear_text;
+  const logoOn = !state.is_blackout && !!state.is_logo_override;
+  if (btnBlack) { btnBlack.classList.toggle('active', blackOn); btnBlack.classList.toggle('active-black', blackOn); }
+  if (btnClear) { btnClear.classList.toggle('active', clearOn); btnClear.classList.toggle('active-clear', clearOn); }
+  if (btnLogo) { btnLogo.classList.toggle('active', logoOn); btnLogo.classList.toggle('active-logo', logoOn); }
 
   // Alert Banner
   if (alertBanner) {
@@ -230,8 +235,8 @@ export function renderSnapshot(snapshot: StateSnapshot) {
 
         const isLiveItem = liveItem && liveItem.id === item.id;
         const isStagedItem = stagedItem && stagedItem.id === item.id;
-        if (isLiveItem) card.classList.add('is-live');
-        if (isStagedItem && !isLiveItem) card.classList.add('is-staged');
+        if (isLiveItem) card.classList.add('is-live', 'os-tally--live');
+        if (isStagedItem && !isLiveItem) card.classList.add('is-staged', 'os-tally--staged');
 
         const icon = getItemTypeIcon(item.item_type);
         const slidesCount = (item.slides || []).length;
@@ -243,8 +248,8 @@ export function renderSnapshot(snapshot: StateSnapshot) {
               <span class="item-title">${idx + 1}. ${escapeHtml(item.title || 'Untitled')}</span>
             </div>
             <div class="sched-badges">
-              ${isLiveItem ? '<span class="live-badge">LIVE</span>' : ''}
-              ${isStagedItem && !isLiveItem ? '<span class="staged-badge">STAGED</span>' : ''}
+              ${isLiveItem ? '<span class="os-badge os-badge--live live-badge">LIVE</span>' : ''}
+              ${isStagedItem && !isLiveItem ? '<span class="os-badge os-badge--staged staged-badge">STAGED</span>' : ''}
             </div>
           </div>
           <div class="sched-meta-row">
@@ -286,35 +291,39 @@ export function renderSnapshot(snapshot: StateSnapshot) {
   const liveSlide = liveItem ? resolveSlideAt(liveItem, livePlayPos) : null;
 
   if (miniPreviewCard && miniPreviewTag && miniPreviewText) {
+    // Border and tag show what the output is doing, in the shared state colors:
+    // black = tally red, logo = brand, clear = warning, a slide on air = live.
+    const setPreviewState = (kind: 'black' | 'logo' | 'clear' | 'live' | 'idle', tagClass: string) => {
+      miniPreviewCard.classList.toggle('is-black', kind === 'black');
+      miniPreviewCard.classList.toggle('is-logo', kind === 'logo');
+      miniPreviewCard.classList.toggle('is-clear', kind === 'clear');
+      miniPreviewCard.classList.toggle('os-tally--live', kind === 'live');
+      miniPreviewTag.className = `os-badge ${tagClass} mini-preview-tag`;
+    };
     if (state.is_blackout) {
-      miniPreviewCard.style.background = '#000000';
-      miniPreviewCard.style.borderColor = 'var(--blackout-red)';
+      miniPreviewCard.style.background = '';
+      setPreviewState('black', 'os-badge--black');
       miniPreviewTag.textContent = '⬛ BLACKOUT ACTIVE';
-      miniPreviewTag.style.color = '#ff5252';
       miniPreviewText.textContent = 'FOH Screen is Blacked Out';
     } else if (state.is_logo_override) {
-      miniPreviewCard.style.background = '#000000';
-      miniPreviewCard.style.borderColor = 'var(--logo-amber)';
+      miniPreviewCard.style.background = '';
+      setPreviewState('logo', 'os-badge--logo');
       miniPreviewTag.textContent = '⭐ LOGO ACTIVE';
-      miniPreviewTag.style.color = 'var(--logo-amber)';
       miniPreviewText.textContent = 'Church Logo Screen';
     } else if (state.is_clear_text) {
-      miniPreviewCard.style.borderColor = 'var(--clear-orange)';
+      setPreviewState('clear', 'os-badge--clear');
       miniPreviewTag.textContent = '📄 CLEAR TEXT ACTIVE';
-      miniPreviewTag.style.color = 'var(--clear-orange)';
       miniPreviewText.textContent = '(Text Cleared - Background Only)';
       applyPreviewBackground(miniPreviewCard, liveItem, livePlayPos, state);
     } else if (liveSlide) {
-      miniPreviewCard.style.borderColor = 'var(--live-green-glow)';
+      setPreviewState('live', 'os-badge--live');
       miniPreviewTag.textContent = liveSlide.label || `SLIDE ${livePlayPos + 1}`;
-      miniPreviewTag.style.color = 'var(--accent-cyan)';
       miniPreviewText.textContent = liveSlide.text || `[${liveSlide.label || 'Slide'}]`;
       applyPreviewBackground(miniPreviewCard, liveItem, livePlayPos, state);
     } else {
-      miniPreviewCard.style.background = '#000000';
-      miniPreviewCard.style.borderColor = 'var(--border-highlight)';
+      miniPreviewCard.style.background = '';
+      setPreviewState('idle', 'os-badge--neutral');
       miniPreviewTag.textContent = 'LIVE OUTPUT';
-      miniPreviewTag.style.color = 'var(--text-muted)';
       miniPreviewText.textContent = 'No active presentation';
     }
   }
@@ -328,12 +337,10 @@ export function renderSnapshot(snapshot: StateSnapshot) {
       const isCurrentItemLive = liveItem && liveItem.id === currentItem.id;
       if (isCurrentItemLive) {
         btnBannerLive.textContent = '● LIVE';
-        btnBannerLive.style.background = 'var(--live-green)';
-        btnBannerLive.style.borderColor = 'var(--live-green-glow)';
+        btnBannerLive.classList.add('is-live');
       } else {
         btnBannerLive.textContent = '⚡ GO LIVE';
-        btnBannerLive.style.background = '#FF6F00';
-        btnBannerLive.style.borderColor = '#FFA000';
+        btnBannerLive.classList.remove('is-live');
       }
 
       const activePlayPos = isCurrentItemLive
@@ -356,7 +363,7 @@ export function renderSnapshot(snapshot: StateSnapshot) {
           sc.title = 'Hidden slide';
         }
         if (isCardActive) {
-          sc.classList.add('is-active');
+          sc.classList.add('is-active', 'os-tally--live');
         }
 
         const tagClass = getTagClass(slide.label || slide.tag || '');
@@ -364,7 +371,7 @@ export function renderSnapshot(snapshot: StateSnapshot) {
         sc.innerHTML = `
           <div class="slide-card-top">
             <span class="slide-idx-badge">#${idx + 1}</span>
-            <span class="slide-tag-pill ${tagClass}">${escapeHtml(slide.label || slide.tag || `S${idx + 1}`)}</span>
+            <span class="os-section-tag slide-tag-pill ${tagClass}">${escapeHtml(slide.label || slide.tag || `S${idx + 1}`)}</span>
           </div>
           <div class="slide-text-preview">${escapeHtml(slide.text || '')}</div>
         `;
@@ -388,6 +395,7 @@ export function renderSnapshot(snapshot: StateSnapshot) {
       slidesBannerTitle.textContent = 'No Active Item';
       slidesBannerAuthor.textContent = '';
       btnBannerLive.textContent = '⚡ LIVE';
+      btnBannerLive.classList.remove('is-live');
       slideCardsGrid.innerHTML = '';
     }
   }
@@ -409,10 +417,10 @@ export function renderSnapshot(snapshot: StateSnapshot) {
         prompterNextText.textContent = '(End of service)';
       }
     } else if (state.is_blackout) {
-      prompterLyrics.innerHTML = '<span style="color: var(--blackout-red); font-size: 0.8em;">⬛ BLACKOUT ACTIVE ON FOH</span>';
+      prompterLyrics.innerHTML = '<span class="prompter-state prompter-state--black">⬛ BLACKOUT ACTIVE ON FOH</span>';
       prompterNextText.textContent = '—';
     } else if (state.is_logo_override) {
-      prompterLyrics.innerHTML = '<span style="color: var(--logo-amber); font-size: 0.8em;">⭐ LOGO ACTIVE ON FOH</span>';
+      prompterLyrics.innerHTML = '<span class="prompter-state prompter-state--logo">⭐ LOGO ACTIVE ON FOH</span>';
       prompterNextText.textContent = '—';
     } else {
       prompterLyrics.textContent = 'No Live Item';
@@ -461,12 +469,12 @@ function setupWakeLock() {
       if (!wakeLockSentinel) {
         try {
           wakeLockSentinel = await navigator.wakeLock.request('screen');
-          btnWakeLock.style.borderColor = '#00E676';
-          btnWakeLock.style.color = '#00E676';
+          btnWakeLock.classList.add('is-on');
+          btnWakeLock.setAttribute('aria-pressed', 'true');
           wakeLockSentinel.addEventListener('release', () => {
             wakeLockSentinel = null;
-            btnWakeLock.style.borderColor = '';
-            btnWakeLock.style.color = '';
+            btnWakeLock.classList.remove('is-on');
+            btnWakeLock.setAttribute('aria-pressed', 'false');
           });
         } catch {}
       } else {
@@ -537,13 +545,13 @@ function initRemoteApp(deviceToken: string) {
     onStatusChange: (status) => {
       if (statusDot && connText) {
         if (status === 'connected') {
-          statusDot.className = 'status-dot connected';
+          statusDot.className = 'os-status-dot os-status-dot--success status-dot connected';
           connText.textContent = 'Connected';
         } else if (status === 'connecting') {
-          statusDot.className = 'status-dot reconnecting';
+          statusDot.className = 'os-status-dot os-status-dot--warning status-dot reconnecting';
           connText.textContent = 'Connecting...';
         } else {
-          statusDot.className = 'status-dot offline';
+          statusDot.className = 'os-status-dot os-status-dot--danger status-dot offline';
           connText.textContent = 'Offline';
         }
       }

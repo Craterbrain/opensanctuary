@@ -13,6 +13,7 @@ import { isVideoBackground } from '../core/presentation_helpers.ts';
 import { readClipboard, type ToastType } from '../core/ui_utils.ts';
 import { buildGridCard } from './grid_card.ts';
 import { renderEmptyState } from './filter_bar.ts';
+import { setStatus } from './status_text.ts';
 
 export interface VideoPickerContext {
   showModal: (el: HTMLElement | null) => void;
@@ -102,7 +103,7 @@ export function initVideoPicker(context: VideoPickerContext) {
     const val = (urlInput?.value || '').trim();
     if (!val) {
       if (urlPreviewContainer) urlPreviewContainer.style.display = 'none';
-      if (urlStatus) urlStatus.textContent = '';
+      if (urlStatus) setStatus(urlStatus, 'muted', '');
       return;
     }
     selectedVideoPath = val;
@@ -113,8 +114,7 @@ export function initVideoPicker(context: VideoPickerContext) {
       urlPreviewVideo.src = val;
       urlPreviewVideo.load();
       if (urlStatus) {
-        urlStatus.textContent = `Selected: "${selectedVideoName}"`;
-        urlStatus.style.color = 'var(--os-success-text)';
+        setStatus(urlStatus, 'success', `Selected: "${selectedVideoName}"`);
       }
     }
   };

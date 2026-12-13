@@ -126,7 +126,7 @@ EOF
 # WebView2Loader.dll (see docs/installer.md) -- one fewer runtime file, and
 # the exact mechanism the crash-hunt found broken is simply not present.
 
-for f in index.html live.html stage.html remote.html pairing.html style.css favicon.svg favicon.ico favicon.png logo-banner.svg; do
+for f in index.html live.html stage.html remote.html pairing.html tokens.css components.css style.css favicon.svg favicon.ico favicon.png logo-banner.svg; do
   cp "web/$f" "$STAGE/web/$f"
 done
 cp web/dist/*.js "$STAGE/web/dist/"

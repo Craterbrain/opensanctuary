@@ -2,6 +2,7 @@ import { EditorSlide } from './types';
 import { resolveSlideBackgroundElement } from '../core/presentation_helpers';
 import { applyBackgroundThumbnail } from '../core/pattern_thumbs';
 import { renderSlideVisual } from '../core/slide_render';
+import { sectionKind, SECTION_KINDS } from '../core/section_tags';
 
 export interface ThumbnailCallbacks {
   onSelectSlide: (index: number) => void;
@@ -487,19 +488,9 @@ export class FilmstripSidebar {
 }
 
 export function applyTagBtnStyle(btn: HTMLElement, tag?: string): void {
-  btn.classList.remove('fs-tag-verse', 'fs-tag-chorus', 'fs-tag-bridge', 'fs-tag-ending', 'fs-tag-prechorus', 'fs-tag-intro', 'fs-tag-neutral');
-  if (!tag) {
-    btn.classList.add('fs-tag-neutral');
-    return;
-  }
-  const u = tag.toUpperCase();
-  if (u.startsWith('V')) btn.classList.add('fs-tag-verse');
-  else if (u.startsWith('C')) btn.classList.add('fs-tag-chorus');
-  else if (u.startsWith('B')) btn.classList.add('fs-tag-bridge');
-  else if (u === 'E' || u.includes('END') || u.includes('OUTRO')) btn.classList.add('fs-tag-ending');
-  else if (u.startsWith('P')) btn.classList.add('fs-tag-prechorus');
-  else if (u.startsWith('I')) btn.classList.add('fs-tag-intro');
-  else btn.classList.add('fs-tag-neutral');
+  btn.classList.remove('fs-tag-neutral', ...SECTION_KINDS.map((k) => `fs-tag-${k}`));
+  const kind = sectionKind(tag);
+  btn.classList.add(kind ? `fs-tag-${kind}` : 'fs-tag-neutral');
 }
 
 export function applyTimerBtnStyle(btn: HTMLElement, duration?: number | null): void {

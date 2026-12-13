@@ -102,7 +102,10 @@ export function updatePresentationControlsUI() {
   const snapshot = ctx!.getCurrentSnapshot();
   const liveItem = snapshot && snapshot.state && snapshot.state.live_item;
   if (playBtn) playBtn.textContent = isPresentationPlaying() ? '⏸ Pause' : '▶ Play';
-  if (loopBtn && liveItem) loopBtn.textContent = liveItem.slideshow_loop ? '🔁 Loop: ON' : '🔁 Loop: OFF';
+  if (loopBtn && liveItem) {
+    loopBtn.textContent = liveItem.slideshow_loop ? '🔁 Loop: ON' : '🔁 Loop: OFF';
+    loopBtn.setAttribute('aria-pressed', String(!!liveItem.slideshow_loop));
+  }
   if (durationInput && liveItem && document.activeElement !== durationInput) {
     durationInput.value = String(liveItem.default_slide_duration_seconds != null ? liveItem.default_slide_duration_seconds : DEFAULT_SLIDESHOW_SECONDS_PER_SLIDE);
   }

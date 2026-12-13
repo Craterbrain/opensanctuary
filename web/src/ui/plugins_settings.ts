@@ -28,6 +28,20 @@ const STATE_LABEL: Record<string, string> = {
   incompatible: 'Incompatible',
   policy_blocked: 'Blocked by policy',
 };
+/** Which shared .os-badge variant shows each plugin state, trust level and permission tier
+ * (docs/design/DESIGN_SYSTEM.md, Badges): green = fine, amber = look at it, red = stopped or risky. */
+const STATE_BADGE: Record<string, string> = {
+  active: 'success',
+  pending: 'warning', changed: 'warning', policy_blocked: 'warning',
+  denied: 'danger', revoked: 'danger', incompatible: 'danger',
+};
+const TRUST_BADGE: Record<string, string> = {
+  builtin: 'info', known: 'info', trusted: 'success',
+  new: 'warning', unsigned: 'warning',
+  invalid: 'danger', revoked: 'danger',
+};
+const TIER_BADGE: Record<string, string> = { low: 'neutral', medium: 'warning', high: 'danger', critical: 'critical' };
+const badgeClass = (map: Record<string, string>, key: string) => `os-badge os-badge--${map[key] ?? 'neutral'}`;
 const POLICY_LABEL: Record<string, string> = { allow: 'Allow', warn: 'Warn', require: 'Require' };
 const POLICY_HINT: Record<string, string> = {
   allow: 'Unsigned and signed plugins are reviewed the same way.',
@@ -89,7 +103,7 @@ function buildAdvanced(plugin: PluginInfo, onChange: (on: boolean) => void): { r
     box.checked = checked;
     label.appendChild(box);
     label.appendChild(el('span', 'plugin-permission-id', id));
-    label.appendChild(el('span', `os-badge plugin-tier plugin-tier--${tier}`, TIER_LABEL[tier] ?? tier));
+    label.appendChild(el('span', `${badgeClass(TIER_BADGE, tier)} plugin-tier plugin-tier--${tier}`, TIER_LABEL[tier] ?? tier));
     label.appendChild(el('span', 'settings-hint', ` — ${ENFORCEMENT_NOTE[enforcement] ?? enforcement}`));
     row.appendChild(label);
     let input: HTMLInputElement | null = null;
@@ -240,7 +254,7 @@ function renderVersionFloorWarning(plugin: PluginInfo): HTMLElement | null {
 function renderChanges(plugin: PluginInfo): HTMLElement | null {
   const c = plugin.changes;
   if (!c) return null;
-  const box = el('div', 'plugin-changes');
+  const box = el('div', 'os-callout os-callout--warning plugin-changes');
   const from = c.from_version ? `v${c.from_version}` : 'the version you approved';
   box.appendChild(el('strong', 'plugin-changes-title', c.to_version ? `Update: ${from} → v${c.to_version}` : `Changed since ${from}`));
   if (c.direction === 'downgrade') {
@@ -284,14 +298,14 @@ function renderPlugin(plugin: PluginInfo, refresh: () => void, policy: string): 
   const head = el('div', 'plugin-card-head');
   head.appendChild(el('strong', 'plugin-name', plugin.name));
   if (plugin.version) head.appendChild(el('span', 'plugin-version', ` v${plugin.version}`));
-  head.appendChild(el('span', `os-badge plugin-state plugin-state--${plugin.state}`, STATE_LABEL[plugin.state] ?? plugin.state));
+  head.appendChild(el('span', `${badgeClass(STATE_BADGE, plugin.state)} plugin-state plugin-state--${plugin.state}`, STATE_LABEL[plugin.state] ?? plugin.state));
   head.appendChild(el('span', 'os-badge os-badge--neutral', plugin.kind === 'sandbox' ? 'Sandboxed page' : 'Console script'));
   if (plugin.trust) {
-    const t = el('span', `os-badge plugin-trust plugin-trust--${plugin.trust.level}`, TRUST_LABEL[plugin.trust.level]);
+    const t = el('span', `${badgeClass(TRUST_BADGE, plugin.trust.level)} plugin-trust plugin-trust--${plugin.trust.level}`, TRUST_LABEL[plugin.trust.level]);
     t.title = TRUST_HINT[plugin.trust.level];
     head.appendChild(t);
   }
-  if (plugin.overridden) head.appendChild(el('span', 'os-badge plugin-state plugin-state--changed', 'Permissions overridden'));
+  if (plugin.overridden) head.appendChild(el('span', `${badgeClass(STATE_BADGE, 'changed')} plugin-state plugin-state--changed`, 'Permissions overridden'));
   card.appendChild(head);
   card.appendChild(el('div', 'settings-hint plugin-id-line', `id: ${plugin.id}${plugin.trust?.publisher_name ? ` · ${plugin.trust.name_is_claim ? 'says it is by' : 'by'} ${plugin.trust.publisher_name}` : ''} · digest ${plugin.digest.slice(0, 12)}… · ${signatureLabel(plugin)}`));
   if (plugin.trust?.rotated_from_key_id) {
@@ -353,7 +367,7 @@ function renderPlugin(plugin: PluginInfo, refresh: () => void, policy: string): 
     if (plugin.state !== 'active') checks.push({ id: perm.id, box });
     row.appendChild(box);
     row.appendChild(el('span', 'plugin-permission-id', perm.id));
-    row.appendChild(el('span', `os-badge plugin-tier plugin-tier--${perm.tier}`, TIER_LABEL[perm.tier] ?? perm.tier));
+    row.appendChild(el('span', `${badgeClass(TIER_BADGE, perm.tier)} plugin-tier plugin-tier--${perm.tier}`, TIER_LABEL[perm.tier] ?? perm.tier));
     const params = paramsText(perm);
     if (params) row.appendChild(el('span', 'plugin-permission-params', params));
     if (perm.optional) row.appendChild(el('span', 'settings-hint', ' (optional)'));
@@ -613,7 +627,7 @@ async function renderPublishers(content: HTMLElement, refresh: () => void): Prom
       const row = el('div', 'plugin-publisher');
       row.dataset.keyId = p.key_id;
       row.appendChild(el('strong', undefined, p.name || 'Unnamed publisher'));
-      row.appendChild(el('span', `os-badge plugin-trust plugin-trust--${p.revoked ? 'revoked' : 'trusted'}`, p.revoked ? 'Revoked' : 'Trusted'));
+      row.appendChild(el('span', `${badgeClass(TRUST_BADGE, p.revoked ? 'revoked' : 'trusted')} plugin-trust plugin-trust--${p.revoked ? 'revoked' : 'trusted'}`, p.revoked ? 'Revoked' : 'Trusted'));
       row.appendChild(el('span', 'settings-hint', ` key ${p.key_id} · ${p.plugins.length ? p.plugins.join(', ') : 'no plugins'}${p.revoked && p.note ? ` · ${p.note}` : ''}`));
       const doIt = async (fn: () => Promise<unknown>, done: string) => {
         try { await fn(); showToast(done); refresh(); } catch (e) { showToast(`Couldn't do that: ${errorMessage(e)}`); }
