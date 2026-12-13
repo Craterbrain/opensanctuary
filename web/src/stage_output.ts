@@ -48,11 +48,11 @@ export function renderStageSnapshot(snapshot: StateSnapshot) {
   const schedule = snapshot.schedule || { items: [] };
 
   // Update FOH Status Badges
-  if (badgeBlack) badgeBlack.style.display = state.is_blackout ? 'inline-block' : 'none';
-  if (badgeClear) badgeClear.style.display = (!state.is_blackout && state.is_clear_text) ? 'inline-block' : 'none';
-  if (badgeLogo) badgeLogo.style.display = (!state.is_blackout && state.is_logo_override) ? 'inline-block' : 'none';
-  if (badgeLive) badgeLive.style.display = (!state.is_blackout && !state.is_clear_text && !state.is_logo_override && state.live_item) ? 'inline-block' : 'none';
-  if (badgeMedia) badgeMedia.style.display = (state.media_playback && state.media_playback.is_playing) ? 'inline-block' : 'none';
+  if (badgeBlack) badgeBlack.style.display = state.is_blackout ? 'inline-flex' : 'none';
+  if (badgeClear) badgeClear.style.display = (!state.is_blackout && state.is_clear_text) ? 'inline-flex' : 'none';
+  if (badgeLogo) badgeLogo.style.display = (!state.is_blackout && state.is_logo_override) ? 'inline-flex' : 'none';
+  if (badgeLive) badgeLive.style.display = (!state.is_blackout && !state.is_clear_text && !state.is_logo_override && state.live_item) ? 'inline-flex' : 'none';
+  if (badgeMedia) badgeMedia.style.display = (state.media_playback && state.media_playback.is_playing) ? 'inline-flex' : 'none';
 
   if (state.live_item && state.live_item.slides && state.live_item.slides.length > 0) {
     if (infoEl) infoEl.textContent = state.live_item.title;
@@ -66,8 +66,8 @@ export function renderStageSnapshot(snapshot: StateSnapshot) {
         currEl.textContent = `🎬 [Media Playback: ${state.live_item.title}]`;
       } else if (bilingualCurr.isBilingual) {
         currEl.innerHTML = `<div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; text-align:left;">
-          <div style="background:rgba(255,255,255,0.06); padding:10px; border-radius:6px; border-left:3px solid #ff5722; white-space:pre-line;">${escapeHtml(bilingualCurr.primary)}</div>
-          <div style="background:rgba(255,255,255,0.06); padding:10px; border-radius:6px; border-left:3px solid #00e5ff; white-space:pre-line;">${escapeHtml(bilingualCurr.secondary)}</div>
+          <div class="stage-lang">${escapeHtml(bilingualCurr.primary)}</div>
+          <div class="stage-lang stage-lang--secondary">${escapeHtml(bilingualCurr.secondary)}</div>
         </div>`;
       } else {
         currEl.textContent = curr ? curr.text : '';
@@ -100,7 +100,7 @@ export function renderStageSnapshot(snapshot: StateSnapshot) {
 
     if (notesEl) {
       if (state.alert_message) {
-        notesEl.innerHTML = `<span style="color: #FF5252; font-weight: bold;">🚨 STAGE ALERT:</span> ${escapeHtml(state.alert_message)}`;
+        notesEl.innerHTML = `<span class="stage-alert-label">🚨 STAGE ALERT:</span> ${escapeHtml(state.alert_message)}`;
       } else if (curr && (curr.footer || curr.notes)) {
         const noteContent = (curr.notes || curr.footer || '').trim();
         notesEl.textContent = noteContent;

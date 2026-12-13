@@ -60,12 +60,15 @@ import { escapeHtml } from './core/presentation_helpers';
   function showAlert(msg: string, isError: boolean = true) {
     if (!alertBanner) return;
     alertBanner.textContent = msg;
-    alertBanner.className = isError ? 'alert-banner alert-banner--error' : 'alert-banner alert-banner--success';
-    alertBanner.style.display = 'block';
+    // A shared callout (components.css); the alert-banner--* names stay as hooks.
+    alertBanner.className = isError
+      ? 'alert-banner alert-banner--error os-callout os-callout--danger'
+      : 'alert-banner alert-banner--success os-callout os-callout--success';
+    alertBanner.style.display = '';
   }
 
   function hideAlert() {
-    if (alertBanner) alertBanner.style.display = 'none';
+    if (alertBanner) alertBanner.className = 'alert-banner';
   }
 
   // Initialize Session Badge
@@ -73,13 +76,11 @@ import { escapeHtml } from './core/presentation_helpers';
     if (!sessionBadge) return;
     if (!sessionToken) {
       sessionBadge.textContent = '⚠ No session key attached';
-      sessionBadge.style.color = '#ff5252';
-      sessionBadge.style.borderColor = 'rgba(255, 82, 82, 0.4)';
+      sessionBadge.className = 'os-badge os-badge--danger session-badge';
       showAlert('Missing session key in URL. Scan the QR code from the console Remote modal first.');
     } else {
       sessionBadge.textContent = 'Session Key: ' + sessionToken.slice(0, 18) + '…';
-      sessionBadge.style.color = '#00e5ff';
-      sessionBadge.style.borderColor = 'rgba(0, 229, 255, 0.25)';
+      sessionBadge.className = 'os-badge os-badge--info session-badge';
       hideAlert();
     }
   }

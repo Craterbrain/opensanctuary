@@ -1,38 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-density="touch">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#121316">
+  <meta name="theme-color" content="#121316"><!-- = --os-bg-void (a meta tag cannot read a CSS variable) -->
   <title>OpenSanctuary Remote</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/png" sizes="256x256" href="favicon.png">
   <link rel="shortcut icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="favicon.png">
+  <link rel="stylesheet" href="tokens.css?v=7.1">
+  <link rel="stylesheet" href="components.css?v=7.1">
   <style>
+    /* Phone remote. Colors, type and states come from tokens.css and components.css,
+       so live/staged, overrides, section tags and buttons look and mean the same as on
+       the console (docs/design/DESIGN_SYSTEM.md). data-density="touch" on <html> gives
+       the larger touch sizes. Only layout lives here. */
     :root {
-      --bg-base: #121316;
-      --bg-surface: #1B1C22;
-      --bg-card: #24252E;
-      --bg-card-hover: #2D2F3B;
-      --border-subtle: #343644;
-      --border-highlight: #484B5D;
-      
-      --text-main: #F1F1F5;
-      --text-muted: #9499AB;
-      --text-dim: #65697A;
-      
-      --live-green: #2E7D32;
-      --live-green-glow: #4CAF50;
-      --stage-amber: #E65100;
-      --stage-amber-glow: #FF9800;
-      --blackout-red: #D32F2F;
-      --clear-orange: #EF6C00;
-      --logo-amber: #F57F17;
-      --accent-cyan: #00E5FF;
-      
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
       --safe-left: env(safe-area-inset-left, 0px);
@@ -50,9 +36,9 @@
     body, html {
       width: 100vw;
       height: 100vh;
-      background: var(--bg-base);
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--os-bg-void);
+      color: var(--os-text-primary);
+      font-family: var(--os-font);
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -62,8 +48,8 @@
     /* --- TOP APP BAR --- */
     #top-bar {
       padding-top: var(--safe-top);
-      background: var(--bg-surface);
-      border-bottom: 1px solid var(--border-subtle);
+      background: var(--os-bg-studio);
+      border-bottom: 1px solid var(--os-border);
       display: flex;
       flex-direction: column;
       z-index: 100;
@@ -89,49 +75,35 @@
       align-items: center;
       gap: 6px;
       padding: 4px 8px;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid var(--border-subtle);
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 700;
+      background: var(--os-hover);
+      border: 1px solid var(--os-border);
+      border-radius: var(--os-radius-pill);
+      font-size: var(--os-fs-xs);
+      font-weight: var(--os-fw-bold);
       letter-spacing: 0.3px;
     }
 
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #757575;
-      transition: background 0.3s ease;
-    }
-    .status-dot.connected { background: #00E676; box-shadow: 0 0 8px rgba(0,230,118,0.6); }
-    .status-dot.reconnecting { background: #FF9100; animation: pulse 1s infinite; }
-    .status-dot.offline { background: #FF1744; }
-
-    @keyframes pulse {
-      0% { opacity: 0.4; }
-      50% { opacity: 1.0; }
-      100% { opacity: 0.4; }
-    }
-
+    /* Header pills (Control/Prompter switch, Keep Awake): a small secondary button
+       that turns brand-tinted while its mode is on. */
     .mode-pill {
       cursor: pointer;
       display: flex;
       align-items: center;
       gap: 4px;
       padding: 5px 10px;
-      border-radius: 14px;
-      font-size: 11px;
-      font-weight: 800;
-      border: 1px solid var(--border-highlight);
-      background: #282A36;
-      color: var(--text-main);
-      transition: all 0.2s ease;
+      border-radius: var(--os-radius-pill);
+      font-size: var(--os-fs-xs);
+      font-weight: var(--os-fw-bold);
+      border: 1px solid var(--os-border-strong);
+      background: var(--os-bg-elevated);
+      color: var(--os-text-primary);
+      transition: background-color var(--os-dur) var(--os-ease), border-color var(--os-dur) var(--os-ease), color var(--os-dur) var(--os-ease);
     }
-    .mode-pill.prompter-mode {
-      background: rgba(0, 229, 255, 0.15);
-      border-color: var(--accent-cyan);
-      color: var(--accent-cyan);
+    .mode-pill.prompter-mode,
+    .mode-pill.is-on {
+      background: var(--os-selected-soft);
+      border-color: var(--os-selected-soft-border);
+      color: var(--os-accent-text);
     }
 
     .overrides-cluster {
@@ -140,43 +112,27 @@
       gap: 6px;
     }
 
+    /* Output overrides: os-override (components.css) gives the shared "on" colors:
+       Black = tally red, Clear = warning, Logo = brand. */
     .btn-override {
       cursor: pointer;
-      border: none;
-      font-size: 11px;
-      font-weight: 800;
+      font-size: var(--os-fs-xs);
+      font-weight: var(--os-fw-bold);
       padding: 5px 9px;
-      border-radius: 6px;
-      background: #2A2B36;
-      color: var(--text-muted);
-      border: 1px solid var(--border-subtle);
-      transition: all 0.15s ease;
+      border-radius: var(--os-radius-md);
+      background: var(--os-bg-elevated);
+      color: var(--os-text-secondary);
+      border: 1px solid var(--os-border);
+      transition: background-color var(--os-dur-fast) var(--os-ease), border-color var(--os-dur-fast) var(--os-ease), color var(--os-dur-fast) var(--os-ease);
     }
     .btn-override:active { transform: scale(0.94); }
-    .btn-override.active-black {
-      background: var(--blackout-red);
-      color: #fff;
-      border-color: #ff5252;
-      box-shadow: 0 0 10px rgba(211, 47, 47, 0.6);
-    }
-    .btn-override.active-clear {
-      background: var(--clear-orange);
-      color: #fff;
-      border-color: #ff9800;
-      box-shadow: 0 0 10px rgba(239, 108, 0, 0.6);
-    }
-    .btn-override.active-logo {
-      background: var(--logo-amber);
-      color: #fff;
-      border-color: #ffd600;
-      box-shadow: 0 0 10px rgba(245, 127, 23, 0.6);
-    }
+    .btn-override.active { color: var(--os-text-primary); }
 
-    /* --- TABS --- */
+    /* --- TABS: the shared tab look (brand underline on the selected tab) --- */
     .tab-bar {
       display: flex;
-      background: #16171D;
-      border-top: 1px solid rgba(255,255,255,0.04);
+      background: var(--os-bg-sunken);
+      border-top: 1px solid var(--os-border-subtle);
       height: 38px;
     }
     .tab-item {
@@ -184,18 +140,18 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-muted);
+      font-size: var(--os-fs-sm);
+      font-weight: var(--os-fw-bold);
+      color: var(--os-text-secondary);
       cursor: pointer;
       border-bottom: 2px solid transparent;
-      transition: all 0.2s ease;
+      transition: color var(--os-dur) var(--os-ease), border-color var(--os-dur) var(--os-ease);
       gap: 6px;
     }
     .tab-item.active {
-      color: #fff;
-      border-bottom-color: var(--accent-cyan);
-      background: rgba(255,255,255,0.03);
+      color: var(--os-text-primary);
+      border-bottom-color: var(--os-brand-primary);
+      background: var(--os-hover);
     }
 
     /* --- CONTENT AREA --- */
@@ -214,31 +170,29 @@
       flex-direction: column;
       gap: 10px;
     }
+    #schedule-empty {
+      text-align: center;
+      padding: 30px;
+      color: var(--os-text-secondary);
+    }
 
+    /* Schedule items and slide cards: the shared card, with the live/staged tally
+       (os-tally--live / os-tally--staged in components.css) for state. */
     .schedule-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
+      background: var(--os-bg-panel);
+      border: 1px solid var(--os-border);
+      border-radius: var(--os-radius-lg);
       padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 6px;
       cursor: pointer;
       position: relative;
-      transition: transform 0.1s ease, border-color 0.2s ease;
+      transition: transform var(--os-dur-fast) var(--os-ease), border-color var(--os-dur) var(--os-ease);
     }
     .schedule-card:active {
       transform: scale(0.98);
-      background: var(--bg-card-hover);
-    }
-    .schedule-card.is-live {
-      border: 2px solid var(--live-green-glow);
-      background: rgba(46, 125, 50, 0.15);
-      box-shadow: 0 0 14px rgba(76, 175, 80, 0.35);
-    }
-    .schedule-card.is-staged {
-      border: 2px solid var(--stage-amber-glow);
-      background: rgba(230, 81, 0, 0.12);
+      background: var(--os-bg-elevated);
     }
 
     .sched-header-row {
@@ -257,9 +211,9 @@
       line-height: 1;
     }
     .item-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #fff;
+      font-size: var(--os-fs-lg);
+      font-weight: var(--os-fw-bold);
+      color: var(--os-text-primary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -268,30 +222,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 12px;
-      color: var(--text-muted);
+      font-size: var(--os-fs-sm);
+      color: var(--os-text-secondary);
     }
     .sched-badges {
       display: flex;
       gap: 6px;
       align-items: center;
-    }
-    .live-badge {
-      background: var(--live-green);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 4px;
-      letter-spacing: 0.5px;
-    }
-    .staged-badge {
-      background: var(--stage-amber);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 4px;
     }
 
     /* --- SLIDES VIEW --- */
@@ -302,13 +239,14 @@
     }
 
     .current-item-banner {
-      background: #1F212B;
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
+      background: var(--os-bg-panel);
+      border: 1px solid var(--os-border);
+      border-radius: var(--os-radius-lg);
       padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
     .banner-left {
       display: flex;
@@ -317,23 +255,37 @@
       overflow: hidden;
     }
     .banner-title {
-      font-size: 16px;
-      font-weight: 800;
-      color: #fff;
+      font-size: var(--os-fs-lg);
+      font-weight: var(--os-fw-bold);
+      color: var(--os-text-primary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .banner-author {
-      font-size: 11px;
-      color: var(--text-muted);
+      font-size: var(--os-fs-xs);
+      color: var(--os-text-secondary);
+    }
+    /* "Go Live" (stage this item to air) and its "● LIVE" state: the console's
+       Go Live colors (staged tint) and tally red once it is on air. */
+    #btn-banner-live {
+      flex-shrink: 0;
+      color: var(--os-staged-text);
+      background: rgba(var(--os-staged-rgb), 0.12);
+      border-color: rgba(var(--os-staged-rgb), 0.45);
+    }
+    #btn-banner-live.is-live {
+      color: var(--os-text-on-accent);
+      background: var(--os-live);
+      border-color: var(--os-live);
     }
 
-    /* Mini Output Preview Card */
+    /* Mini Output Preview: a picture of the projector output, so its frame is
+       output black; its border shows the output state like a tally. */
     .mini-preview-card {
       background: #000;
-      border: 2px solid var(--border-highlight);
-      border-radius: 8px;
+      border: 2px solid var(--os-border-strong);
+      border-radius: var(--os-radius-lg);
       aspect-ratio: 16 / 9;
       max-height: 180px;
       width: 100%;
@@ -345,27 +297,27 @@
       padding: 14px;
       position: relative;
       cursor: pointer;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.6);
+      box-shadow: var(--os-shadow-md);
       background-size: cover;
       background-position: center;
     }
-    .mini-preview-card.live-glow {
-      border-color: var(--live-green-glow);
-      box-shadow: 0 0 16px rgba(76, 175, 80, 0.4);
-    }
+    .mini-preview-card.os-tally--live { border-color: var(--os-live); }
+    .mini-preview-card.is-black { border-color: var(--os-live); }
+    .mini-preview-card.is-clear { border-color: var(--os-warning-text); }
+    .mini-preview-card.is-logo { border-color: var(--os-brand-primary); }
     .mini-preview-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(0,0,0,0.45);
-      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: var(--os-radius-md);
     }
     .mini-preview-text {
       position: relative;
       z-index: 2;
-      font-size: 14px;
-      font-weight: 700;
-      color: #fff;
-      text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+      font-size: var(--os-fs-md);
+      font-weight: var(--os-fw-bold);
+      color: var(--os-text-on-accent);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
       white-space: pre-line;
       line-height: 1.35;
       display: -webkit-box;
@@ -378,13 +330,6 @@
       top: 8px;
       left: 8px;
       z-index: 3;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(0,0,0,0.75);
-      color: var(--accent-cyan);
-      border: 1px solid rgba(255,255,255,0.2);
     }
 
     /* Slide Cards Grid */
@@ -395,9 +340,9 @@
     }
 
     .slide-card {
-      background: var(--bg-card);
-      border: 2px solid var(--border-subtle);
-      border-radius: 6px;
+      background: var(--os-bg-panel);
+      border: 2px solid var(--os-border);
+      border-radius: var(--os-radius-md);
       padding: 10px;
       display: flex;
       flex-direction: column;
@@ -405,15 +350,10 @@
       min-height: 90px;
       cursor: pointer;
       position: relative;
-      transition: transform 0.1s ease, border-color 0.2s ease;
+      transition: transform var(--os-dur-fast) var(--os-ease), border-color var(--os-dur) var(--os-ease);
     }
     .slide-card:active { transform: scale(0.96); }
     .slide-card.slide-hidden { opacity: 0.4; }
-    .slide-card.is-active {
-      border-color: var(--live-green-glow);
-      background: rgba(46, 125, 50, 0.25);
-      box-shadow: 0 0 12px rgba(76, 175, 80, 0.4);
-    }
 
     .slide-card-top {
       display: flex;
@@ -421,21 +361,13 @@
       align-items: center;
     }
     .slide-idx-badge {
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--text-muted);
-    }
-    .slide-tag-pill {
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 5px;
-      border-radius: 3px;
-      background: rgba(255,255,255,0.08);
-      color: var(--accent-cyan);
+      font-size: var(--os-fs-xs);
+      font-weight: var(--os-fw-bold);
+      color: var(--os-text-secondary);
     }
     .slide-text-preview {
-      font-size: 11px;
-      color: var(--text-main);
+      font-size: var(--os-fs-xs);
+      color: var(--os-text-primary);
       line-height: 1.35;
       display: -webkit-box;
       -webkit-line-clamp: 3;
@@ -443,14 +375,6 @@
       overflow: hidden;
       white-space: pre-line;
     }
-
-    /* Liturgical section tag styles */
-    .tag-v { background: #1976D2; color: #fff; }
-    .tag-c { background: #C2185B; color: #fff; }
-    .tag-b { background: #F57C00; color: #fff; }
-    .tag-p { background: #7B1FA2; color: #fff; }
-    .tag-e { background: #455A64; color: #fff; }
-    .tag-i { background: #388E3C; color: #fff; }
 
     /* --- PROMPTER VIEW --- */
     #view-prompter {
@@ -465,21 +389,22 @@
       justify-content: space-between;
       align-items: center;
       padding: 8px 12px;
-      background: #191A22;
-      border-radius: 8px;
-      border: 1px solid var(--border-subtle);
+      background: var(--os-bg-panel);
+      border-radius: var(--os-radius-lg);
+      border: 1px solid var(--os-border);
     }
     .prompter-clock {
-      font-family: monospace;
+      font-family: var(--os-font-mono);
       font-size: 20px;
-      font-weight: 800;
-      color: #FFA726;
+      font-weight: var(--os-fw-bold);
+      color: var(--os-accent-text);
     }
+    /* The prompter screen stands in for the output, so it is output black. */
     .prompter-screen {
       flex: 1;
       background: #000;
-      border: 2px solid #333;
-      border-radius: 10px;
+      border: 2px solid var(--os-border);
+      border-radius: var(--os-radius-lg);
       padding: 18px;
       display: flex;
       flex-direction: column;
@@ -490,30 +415,34 @@
     }
     .prompter-lyrics {
       font-size: 6vw;
-      font-weight: 800;
+      font-weight: var(--os-fw-bold);
       line-height: 1.35;
-      color: #FFF;
+      color: var(--os-text-on-accent);
       white-space: pre-line;
     }
+    /* What the output shows instead of words (blackout, logo), in the override colors. */
+    .prompter-state { font-size: 0.8em; }
+    .prompter-state--black { color: var(--os-live-text); }
+    .prompter-state--logo { color: var(--os-accent-text); }
     .prompter-next-bar {
-      background: #181920;
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
+      background: var(--os-bg-panel);
+      border: 1px solid var(--os-border);
+      border-radius: var(--os-radius-lg);
       padding: 10px 14px;
       display: flex;
       align-items: center;
       gap: 8px;
     }
     .prompter-next-label {
-      font-size: 11px;
-      font-weight: 800;
-      color: #8A8F9E;
+      font-size: var(--os-fs-xs);
+      font-weight: var(--os-fw-bold);
+      color: var(--os-text-tertiary);
       letter-spacing: 1px;
     }
     .prompter-next-text {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
+      font-size: var(--os-fs-sm);
+      font-weight: var(--os-fw-semibold);
+      color: var(--os-text-secondary);
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
@@ -523,8 +452,8 @@
     /* --- BOTTOM TOUCH NAVIGATION BAR --- */
     #bottom-bar {
       padding-bottom: var(--safe-bottom);
-      background: var(--bg-surface);
-      border-top: 1px solid var(--border-subtle);
+      background: var(--os-bg-studio);
+      border-top: 1px solid var(--os-border);
       height: calc(64px + var(--safe-bottom));
       display: flex;
       align-items: center;
@@ -535,53 +464,48 @@
       z-index: 100;
     }
 
+    /* Navigation: shared secondary buttons; Next is the one primary (brand) action. */
     .nav-btn {
       flex: 1;
-      height: 48px;
-      border: none;
-      border-radius: 8px;
-      background: #252732;
-      color: var(--text-main);
-      font-size: 13px;
-      font-weight: 800;
+      height: var(--os-control-h-lg);
+      border-radius: var(--os-radius-lg);
+      background: var(--os-bg-elevated);
+      color: var(--os-text-primary);
+      font-size: var(--os-fs-sm);
+      font-weight: var(--os-fw-bold);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 2px;
       cursor: pointer;
-      border: 1px solid var(--border-subtle);
-      transition: all 0.12s ease;
+      border: 1px solid var(--os-border);
+      transition: transform var(--os-dur-fast) var(--os-ease), box-shadow var(--os-dur-fast) var(--os-ease);
     }
     .nav-btn:active {
       transform: scale(0.95);
-      background: #313444;
+      box-shadow: inset 0 0 0 999px var(--os-pressed);
     }
     .nav-btn.btn-primary-next {
       flex: 1.4;
-      background: var(--live-green);
-      border-color: #4CAF50;
-      color: #fff;
-      font-size: 15px;
-      box-shadow: 0 4px 12px rgba(46, 125, 50, 0.4);
+      background: var(--os-brand-primary);
+      border-color: var(--os-brand-primary);
+      color: var(--os-text-on-accent);
+      font-size: var(--os-fs-md);
     }
     .nav-btn.btn-primary-next:active {
-      background: #1B5E20;
-    }
-    .nav-btn.btn-go-live {
-      background: #FF6F00;
-      border-color: #FFA000;
-      color: #fff;
+      box-shadow: inset 0 0 0 999px var(--os-pressed-dark);
     }
 
-    /* Alert Banner */
+    /* Alert Banner: an urgent message for the room, so it uses the danger color
+       (the stage display shows the same alert in danger text). */
     #alert-banner {
       display: none;
-      background: #C62828;
-      color: #FFF;
+      background: var(--os-danger);
+      color: var(--os-text-on-accent);
       padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 800;
+      font-size: var(--os-fs-sm);
+      font-weight: var(--os-fw-bold);
       text-align: center;
       animation: alertPulse 1.5s infinite;
     }
@@ -601,18 +525,18 @@
       gap: 14px;
       padding: 32px;
       text-align: center;
-      background: var(--bg-base);
+      background: var(--os-bg-void);
       z-index: 999;
     }
     #pairing-gate .gate-icon { font-size: 48px; }
-    #pairing-gate h2 { font-size: 20px; color: var(--text-main); }
+    #pairing-gate h2 { font-size: var(--os-fs-2xl); color: var(--os-text-primary); }
     #pairing-gate p {
-      font-size: 14px;
-      color: var(--text-muted);
+      font-size: var(--os-fs-md);
+      color: var(--os-text-secondary);
       max-width: 320px;
       line-height: 1.5;
     }
-    #pairing-gate strong { color: var(--text-main); }
+    #pairing-gate strong { color: var(--os-text-primary); }
   </style>
 </head>
 <body>
@@ -634,7 +558,7 @@
     <div class="header-row">
       <div class="brand-group">
         <div class="conn-pill" id="conn-pill" title="Connection Status">
-          <span class="status-dot" id="status-dot"></span>
+          <span class="os-status-dot status-dot" id="status-dot"></span>
           <span id="conn-text">Connecting...</span>
         </div>
         <button class="mode-pill" id="mode-toggle-btn" title="Toggle Full Control vs Prompter View">
@@ -644,9 +568,9 @@
       </div>
 
       <div class="overrides-cluster">
-        <button class="btn-override" id="btn-override-logo">LOGO</button>
-        <button class="btn-override" id="btn-override-black">BLACK</button>
-        <button class="btn-override" id="btn-override-clear">CLEAR</button>
+        <button class="btn-override os-override os-override--logo" id="btn-override-logo">LOGO</button>
+        <button class="btn-override os-override os-override--black" id="btn-override-black">BLACK</button>
+        <button class="btn-override os-override os-override--clear" id="btn-override-clear">CLEAR</button>
       </div>
     </div>
 
@@ -665,7 +589,7 @@
   <main id="main-content">
     <!-- 1. Schedule View -->
     <section id="view-schedule">
-      <div id="schedule-empty" style="text-align:center; padding: 30px; color: var(--text-muted);">
+      <div id="schedule-empty">
         Loading service schedule...
       </div>
       <div id="schedule-list"></div>
@@ -678,13 +602,13 @@
           <div class="banner-title" id="slides-banner-title">No Item Selected</div>
           <div class="banner-author" id="slides-banner-author"></div>
         </div>
-        <button class="btn-override" id="btn-banner-live" style="background: var(--live-green); color:#fff; border-color:#4caf50;">⚡ LIVE</button>
+        <button class="btn-override" id="btn-banner-live">⚡ LIVE</button>
       </div>
 
       <!-- Live Output Preview -->
       <div class="mini-preview-card" id="mini-preview-card">
         <div class="mini-preview-overlay"></div>
-        <div class="mini-preview-tag" id="mini-preview-tag">LIVE OUTPUT</div>
+        <div class="os-badge mini-preview-tag" id="mini-preview-tag">LIVE OUTPUT</div>
         <div class="mini-preview-text" id="mini-preview-text">No active presentation</div>
       </div>
 
@@ -696,7 +620,7 @@
     <section id="view-prompter" style="display: none;">
       <div class="prompter-header">
         <div class="prompter-clock" id="prompter-clock">00:00:00</div>
-        <button class="mode-pill" id="btn-wake-lock" style="font-size: 11px;">💡 Keep Awake</button>
+        <button class="mode-pill" id="btn-wake-lock">💡 Keep Awake</button>
       </div>
 
       <div class="prompter-screen" id="prompter-screen">

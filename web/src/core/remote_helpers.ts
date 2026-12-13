@@ -3,6 +3,8 @@
  * touches the DOM and starts pairing as soon as it loads, so they can be unit-tested directly.
  */
 
+import { sectionTagClass } from './section_tags.ts';
+
 export type SwipeCommand = 'NextSlide' | 'PrevSlide' | 'NextItem' | 'PrevItem';
 
 /**
@@ -31,13 +33,5 @@ export function getItemTypeIcon(type: string): string {
 }
 
 export function getTagClass(tag: string): string {
-  if (!tag) return '';
-  const t = tag.toUpperCase();
-  if (t.startsWith('V')) return 'tag-v';
-  if (t.startsWith('C')) return 'tag-c';
-  if (t.startsWith('B')) return 'tag-b';
-  if (t.startsWith('P')) return 'tag-p';
-  if (t.startsWith('E')) return 'tag-e';
-  if (t.startsWith('I')) return 'tag-i';
-  return '';
+  return sectionTagClass(tag);
 }
