@@ -30,12 +30,13 @@ export function isBundleFile(filename: string): boolean {
 
 export function isSupportedScheduleFile(filename: string): boolean {
   const lower = filename.toLowerCase();
-  return lower.endsWith('.ewsx') || lower.endsWith('.ews') || lower.endsWith('.ewpx') || lower.endsWith('.osz') || lower.endsWith('.osj') || lower.endsWith('.json');
+  // .zip: an EasyWorship 6 song library (Songs.db and SongWords.db zipped together).
+  return lower.endsWith('.ewsx') || lower.endsWith('.ews') || lower.endsWith('.ewpx') || lower.endsWith('.osz') || lower.endsWith('.zip') || lower.endsWith('.osj') || lower.endsWith('.json');
 }
 
 export function isBinaryScheduleFile(filename: string): boolean {
   const lower = filename.toLowerCase();
-  return lower.endsWith('.ewsx') || lower.endsWith('.ews') || lower.endsWith('.ewpx') || lower.endsWith('.osz');
+  return lower.endsWith('.ewsx') || lower.endsWith('.ews') || lower.endsWith('.ewpx') || lower.endsWith('.osz') || lower.endsWith('.zip');
 }
 
 export async function fileToBase64(file: File): Promise<string> {
@@ -191,7 +192,7 @@ export function setupScheduleDesktopDrop(options?: ScheduleDropOptions): () => v
     }
 
     if (!isSupportedScheduleFile(file.name)) {
-      toast(`Unsupported schedule format: "${file.name}". Expected .osservice, .ewsx, .ews, .ewpx, .osz, or .osj file.`, 'warning');
+      toast(`Unsupported schedule format: "${file.name}". Expected .osservice, .ewsx, .ews, .ewpx, .osz, .osj, or a .zip of an EasyWorship 6 song library.`, 'warning');
       return;
     }
 
