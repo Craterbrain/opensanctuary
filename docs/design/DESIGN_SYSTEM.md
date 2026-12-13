@@ -286,10 +286,15 @@ colors; they were left as they are until someone picks one.
 ## Keeping it consistent
 `bun run scripts/design_lint.ts` (and `tests/design_system.test.ts` in `bun test`) fails on:
 - a color literal that isn't a grey, white or black anywhere but `tokens.css` (style.css,
-  components.css, every page's `<style>` and `style=""`, plugin pages);
+  components.css, every page's `<style>` and `style=""`);
 - a `var(--name)` that nothing defines;
 - any of the removed alias names;
 - `plugins/_shared/theme.css` first-paint colors that differ from `tokens.css`.
+
+The bundled plugins (everything in `web/plugins/` but `_shared`) are copies of
+`Craterbrain/opensanctuary-plugins` at the commit in `packaging/plugins.ref`, so the lint skips
+them: fix those in that repo and move the ref. Stock Media still uses the removed `--os-accent`
+(with a grey fallback) for its card hover border; it should become `--os-brand-primary` there.
 
 A line that really must keep a literal can end with `/* design-lint: allow: why */`.
 TypeScript that sets a color should set a class instead (see States).

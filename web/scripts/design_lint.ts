@@ -10,6 +10,10 @@
  *     don't creep back in.
  *  4. The plugin theme's first-paint colors (plugins/_shared/theme.css) drifting from tokens.css.
  *
+ * Plugins other than plugins/_shared are dev copies of Craterbrain/opensanctuary-plugins at the
+ * commit in packaging/plugins.ref (CI fails if they differ), so they are fixed in that repo, not
+ * here, and this lint only reads them for the variables they define.
+ *
  * Run: bun run scripts/design_lint.ts   (tests/design_system.test.ts runs it with `bun test`).
  * Out of scope on purpose: the audience output (live.html) and slide/canvas content, which show
  * the user's own colors. A line that must keep a literal can end with the comment
@@ -25,7 +29,7 @@ export interface Finding {
   message: string;
 }
 
-/** Pages and stylesheets whose colors must come from tokens (plus every plugin's index.html). */
+/** Pages and stylesheets whose colors must come from tokens. */
 const STYLED_FILES = ['style.css', 'components.css', 'index.html', 'remote.html', 'stage.html', 'pairing.html'];
 /** Where tokens are defined (literals allowed). */
 const TOKEN_FILE = 'tokens.css';
@@ -147,10 +151,7 @@ export function lintDesign(webDir: string): Finding[] {
   const rel = (p: string) => relative(webDir, p);
 
   // 1. Literal colors.
-  const pluginPages = readdirSync(join(webDir, 'plugins'))
-    .map((d) => `plugins/${d}/index.html`)
-    .filter((p) => { try { return statSync(join(webDir, p)).isFile(); } catch { return false; } });
-  for (const name of [...STYLED_FILES, ...pluginPages]) {
+  for (const name of STYLED_FILES) {
     const path = join(webDir, name);
     const text = readFileSync(path, 'utf8');
     const css = stripComments(name.endsWith('.html') ? cssOfHtml(text) : text);
@@ -165,13 +166,15 @@ export function lintDesign(webDir: string): Finding[] {
 
   // 2 + 3. Undefined and legacy variables.
   const cssFiles = walk(webDir, ['.css', '.html']).filter((p) => !rel(p).startsWith('tests'));
+  // Mirrored plugins (see the header) are read for definitions but not checked.
+  const mirrored = (p: string) => rel(p).startsWith('plugins/') && !rel(p).startsWith('plugins/_shared/');
   const tsFiles = walk(join(webDir, 'src'), ['.ts']);
   const pluginJs = walk(join(webDir, 'plugins'), ['.js']);
   const defined = new Set<string>();
   for (const p of cssFiles) for (const d of definitions(readFileSync(p, 'utf8'), false)) defined.add(d);
   for (const p of [...tsFiles, ...pluginJs]) for (const d of definitions(readFileSync(p, 'utf8'), true)) defined.add(d);
 
-  for (const p of [...cssFiles, ...tsFiles, ...pluginJs]) {
+  for (const p of [...cssFiles, ...tsFiles, ...pluginJs].filter((f) => !mirrored(f))) {
     const text = readFileSync(p, 'utf8');
     const lines = text.split('\n');
     for (const u of uses(text)) {
