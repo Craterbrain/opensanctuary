@@ -979,7 +979,13 @@ echo "{\"id\":\"abc123\",\"title\":\"Fake Title\",\"duration\":12.5,\"thumbnail\
     // The job folder is the host's to clean up.
     let r = json(call("process/release", serde_json::json!({ "job": job }), token.clone()).await).await;
     assert_eq!(r["success"], true);
-    assert!(!data_dir.join("plugin-jobs/ytdlp").join(&job).exists());
+    // `release` deletes the folder on a blocking thread and answers at once, so give it a moment.
+    let job_dir = data_dir.join("plugin-jobs/ytdlp").join(&job);
+    for _ in 0..250 {
+        if !job_dir.exists() { break; }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(!job_dir.exists(), "the job folder is deleted after release");
     assert_eq!(call("process/poll", serde_json::json!({ "job": job }), token.clone()).await.status(), reqwest::StatusCode::NOT_FOUND);
 
     // The console's shared SDK and theme are served to an approved plugin, and nothing else is reachable
