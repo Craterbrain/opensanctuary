@@ -3,6 +3,7 @@
 import { errorMessage } from '../core/ui_utils.ts';
 import { showToast } from '../core/ui_utils';
 import { hostTokenHeader } from '../core/host_session.ts';
+import { setStatus } from './status_text.ts';
 
 /** Downloads the hymns and adds the ones the library doesn't have; returns the message to show. Never throws. */
 export async function addHymnLibrary(): Promise<{ ok: boolean; message: string; added: number }> {
@@ -37,8 +38,7 @@ export function initPublicDomainCard(buttonId: string, statusId: string, onChang
       const r = await addHymnLibrary();
       if (status) {
         status.style.display = 'block';
-        status.style.color = r.ok ? 'var(--os-success-text)' : 'var(--os-danger-text)';
-        status.textContent = r.message;
+        setStatus(status, r.ok ? 'success' : 'danger', r.message);
       }
       showToast(r.message, r.ok ? 'success' : 'error', 5000);
       if (r.ok && r.added) onChanged();

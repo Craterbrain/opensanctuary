@@ -470,9 +470,11 @@ function setupWakeLock() {
         try {
           wakeLockSentinel = await navigator.wakeLock.request('screen');
           btnWakeLock.classList.add('is-on');
+          btnWakeLock.setAttribute('aria-pressed', 'true');
           wakeLockSentinel.addEventListener('release', () => {
             wakeLockSentinel = null;
             btnWakeLock.classList.remove('is-on');
+            btnWakeLock.setAttribute('aria-pressed', 'false');
           });
         } catch {}
       } else {

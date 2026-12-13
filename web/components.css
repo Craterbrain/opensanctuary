@@ -71,6 +71,7 @@ code {
    BUTTONS
    .btn (secondary, the default) | .btn-primary | .btn-ghost | .btn-back
    .btn-danger | .btn-danger-ghost | .btn-tag (chip)
+   state: :hover | :active | :focus-visible | :disabled | [aria-pressed="true"] (toggle on)
    sizes: .btn-sm | (md) | .btn-lg     shape: .btn-icon (square) | .btn-block
    ========================================================================== */
 .btn {
@@ -105,6 +106,14 @@ code {
   box-shadow: none;
 }
 .btn-secondary { /* explicit alias of the default */ }
+
+/* On/off toggles (Loop, Keep Awake...): aria-pressed="true" is the on state, brand-tinted
+   like a selected segment. Set aria-pressed from TypeScript, not a color. */
+.btn[aria-pressed="true"] {
+  color: var(--os-accent-text);
+  background-color: var(--os-selected-soft);
+  border-color: var(--os-selected-soft-border);
+}
 
 .btn-primary {
   color: var(--os-text-on-accent);
@@ -953,14 +962,16 @@ input[type="color"]::-webkit-color-swatch { border: none; border-radius: var(--o
 
 /* ==========================================================================
    STATUS TEXT (a result line under a control: "Imported 12 songs", "Rendered")
-   .os-status-text + --muted (default) | --info | --success | --warning | --danger
-   Set from TypeScript with setStatus() (src/ui/status_text.ts), never style.color.
+   .os-status-text (muted by default) or a --muted | --info | --success | --warning | --danger
+   modifier on an existing status element. Set from TypeScript with setStatus()
+   (src/ui/status_text.ts), never style.color.
    ========================================================================== */
 .os-status-text {
   font-size: var(--os-fs-sm);
   line-height: var(--os-lh);
   color: var(--os-text-secondary);
 }
+.os-status-text--muted { color: var(--os-text-secondary); }
 .os-status-text--info { color: var(--os-info-text); }
 .os-status-text--success { color: var(--os-success-text); }
 .os-status-text--warning,

@@ -116,6 +116,7 @@ import {
   webModal,
   refreshSlideDecks,
 } from './app_core.ts';
+import { setStatus, statusClass, type StatusKind } from './ui/status_text.ts';
 
 // These DOM elements are also declared in app_core.ts / library_panel.ts — a second,
 // idempotent document.getElementById lookup here is safe (both resolve to the same
@@ -1765,8 +1766,8 @@ function followAdbTask(taskId: string, buttons: Array<HTMLButtonElement | null>,
       const { progress } = progressResult;
 
       if (statusEl) {
-        const color = progress.status === 'failed' ? 'var(--os-danger-text)' : progress.status === 'completed' ? 'var(--os-success-text)' : 'var(--os-accent-text)';
-        statusEl.innerHTML = `<span style="color: ${color};">${escapeHtml(progress.message)}</span>`;
+        const kind: StatusKind = progress.status === 'failed' ? 'danger' : progress.status === 'completed' ? 'success' : 'info';
+        statusEl.innerHTML = `<span class="${statusClass(kind)}">${escapeHtml(progress.message)}</span>`;
       }
 
       if (progress.is_complete) {
@@ -1784,7 +1785,7 @@ function followAdbTask(taskId: string, buttons: Array<HTMLButtonElement | null>,
       if (failCount >= 5) {
         stopAdbProvisionPolling();
         enable();
-        if (statusEl) statusEl.innerHTML = '<span style="color: var(--os-danger-text);">❌ Lost connection while checking progress.</span>';
+        if (statusEl) statusEl.innerHTML = '<span class="os-status-text--danger">❌ Lost connection while checking progress.</span>';
       }
     }
   }, 1500);
@@ -1806,7 +1807,7 @@ async function startAdbProvisioning() {
 
   if (startBtn) startBtn.disabled = true;
   if (restoreBtn) restoreBtn.disabled = true;
-  if (statusEl) statusEl.innerHTML = '<span style="color: var(--os-accent-text);">⏳ Starting…</span>';
+  if (statusEl) statusEl.innerHTML = '<span class="os-status-text--info">⏳ Starting…</span>';
 
   try {
     const startResult = await api.tvProvision.start({
@@ -1823,7 +1824,7 @@ async function startAdbProvisioning() {
     if (startBtn) startBtn.disabled = false;
     if (restoreBtn) restoreBtn.disabled = false;
     const message = errorMessage(err) || 'Could not start provisioning.';
-    if (statusEl) statusEl.innerHTML = `<span style="color: var(--os-danger-text);">❌ ${escapeHtml(message)}</span>`;
+    if (statusEl) statusEl.innerHTML = `<span class="os-status-text--danger">❌ ${escapeHtml(message)}</span>`;
   }
 }
 
@@ -1839,7 +1840,7 @@ async function restoreAdbHome() {
   }
   if (startBtn) startBtn.disabled = true;
   if (restoreBtn) restoreBtn.disabled = true;
-  if (statusEl) statusEl.innerHTML = '<span style="color: var(--os-accent-text);">⏳ Starting…</span>';
+  if (statusEl) statusEl.innerHTML = '<span class="os-status-text--info">⏳ Starting…</span>';
   try {
     const r = await api.tvProvision.restoreHome({ ip });
     if (!r || !r.task_id) throw new Error('Server did not return a task id.');
@@ -1847,7 +1848,7 @@ async function restoreAdbHome() {
   } catch (err) {
     if (startBtn) startBtn.disabled = false;
     if (restoreBtn) restoreBtn.disabled = false;
-    if (statusEl) statusEl.innerHTML = `<span style="color: var(--os-danger-text);">❌ ${escapeHtml(errorMessage(err) || 'Could not start.')}</span>`;
+    if (statusEl) statusEl.innerHTML = `<span class="os-status-text--danger">❌ ${escapeHtml(errorMessage(err) || 'Could not start.')}</span>`;
   }
 }
 
@@ -2204,7 +2205,7 @@ on('file-openlp-import', 'change', async (e: Event) => {
       const msg = `✓ OpenLP Import Successful: ${data.message || `${count} items imported`}`;
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-success-text)';
+        setStatus(statusEl, 'success');
         statusEl.textContent = msg;
       }
       showToast(msg, 'success');
@@ -2214,7 +2215,7 @@ on('file-openlp-import', 'change', async (e: Event) => {
       const err = await res.text();
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-danger-text)';
+        setStatus(statusEl, 'danger');
         statusEl.textContent = `Import error: ${err}`;
       }
       showToast(`OpenLP import error: ${err}`, 'error');
@@ -2222,7 +2223,7 @@ on('file-openlp-import', 'change', async (e: Event) => {
   } catch (err) {
     if (statusEl) {
       statusEl.style.display = 'block';
-      statusEl.style.color = 'var(--os-danger-text)';
+      setStatus(statusEl, 'danger');
       statusEl.textContent = `Error: ${errorMessage(err)}`;
     }
     showToast(`OpenLP import failed: ${errorMessage(err)}`, 'error');
@@ -2238,7 +2239,7 @@ on('file-freeshow-show-import', 'change', async (e: Event) => {
   const statusEl = document.getElementById('freeshow-show-import-status');
   if (statusEl) {
     statusEl.style.display = 'block';
-    statusEl.style.color = 'var(--text-dim)';
+    setStatus(statusEl, 'muted');
     statusEl.textContent = `Reading ${file.name}...`;
   }
   showToast(`Reading FreeShow file ${file.name}...`, 'info');
@@ -2257,7 +2258,7 @@ on('file-freeshow-show-import', 'change', async (e: Event) => {
       const msg = `✓ ${data.message || `Imported '${data.title}' (${data.slide_count} slides)`}`;
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-success-text)';
+        setStatus(statusEl, 'success');
         statusEl.textContent = msg;
       }
       showToast(msg, 'success');
@@ -2270,7 +2271,7 @@ on('file-freeshow-show-import', 'change', async (e: Event) => {
       const err = await res.text();
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-danger-text)';
+        setStatus(statusEl, 'danger');
         statusEl.textContent = `Import error: ${err}`;
       }
       showToast(`FreeShow import error: ${err}`, 'error');
@@ -2278,7 +2279,7 @@ on('file-freeshow-show-import', 'change', async (e: Event) => {
   } catch (err) {
     if (statusEl) {
       statusEl.style.display = 'block';
-      statusEl.style.color = 'var(--os-danger-text)';
+      setStatus(statusEl, 'danger');
       statusEl.textContent = `Error: ${errorMessage(err)}`;
     }
     showToast(`FreeShow import failed: ${errorMessage(err)}`, 'error');
@@ -2294,7 +2295,7 @@ on('file-pptx-import', 'change', async (e: Event) => {
   const statusEl = document.getElementById('pptx-import-status');
   if (statusEl) {
     statusEl.style.display = 'block';
-    statusEl.style.color = 'var(--text-dim)';
+    setStatus(statusEl, 'muted');
     statusEl.textContent = `Reading ${file.name}...`;
   }
   showToast(`Reading PowerPoint file ${file.name}...`, 'info');
@@ -2313,7 +2314,7 @@ on('file-pptx-import', 'change', async (e: Event) => {
       const msg = `✓ ${data.message || `Imported '${data.title}' (${data.slide_count} slides)`}`;
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-success-text)';
+        setStatus(statusEl, 'success');
         statusEl.textContent = msg;
       }
       showToast(msg, 'success');
@@ -2322,7 +2323,7 @@ on('file-pptx-import', 'change', async (e: Event) => {
       const err = await res.text();
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-danger-text)';
+        setStatus(statusEl, 'danger');
         statusEl.textContent = `Import error: ${err}`;
       }
       showToast(`PowerPoint import error: ${err}`, 'error');
@@ -2330,7 +2331,7 @@ on('file-pptx-import', 'change', async (e: Event) => {
   } catch (err) {
     if (statusEl) {
       statusEl.style.display = 'block';
-      statusEl.style.color = 'var(--os-danger-text)';
+      setStatus(statusEl, 'danger');
       statusEl.textContent = `Error: ${errorMessage(err)}`;
     }
     showToast(`PowerPoint import failed: ${errorMessage(err)}`, 'error');
@@ -2345,17 +2346,16 @@ on('file-bundle-import', 'change', async (e: Event) => {
   const file = input.files?.[0];
   if (!file) return;
   const statusEl = document.getElementById('bundle-import-status');
-  const say = (text: string, color: string) => {
+  const say = (text: string, kind: StatusKind) => {
     if (!statusEl) return;
     statusEl.style.display = 'block';
-    statusEl.style.color = color;
-    statusEl.textContent = text;
+    setStatus(statusEl, kind, text);
   };
-  say(`Reading ${file.name}...`, 'var(--text-dim)');
+  say(`Reading ${file.name}...`, 'muted');
   try {
     const done = await openBundle(file, 'replace');
     if (done) {
-      say('Done. See the message above.', 'var(--os-success-text)');
+      say('Done. See the message above.', 'success');
     } else {
       if (statusEl) statusEl.style.display = 'none';
     }
@@ -2414,7 +2414,7 @@ on('file-odp-import', 'change', async (e: Event) => {
   const statusEl = document.getElementById('odp-import-status');
   if (statusEl) {
     statusEl.style.display = 'block';
-    statusEl.style.color = 'var(--text-dim)';
+    setStatus(statusEl, 'muted');
     statusEl.textContent = `Reading ${file.name}...`;
   }
   showToast(`Reading OpenDocument Presentation ${file.name}...`, 'info');
@@ -2433,7 +2433,7 @@ on('file-odp-import', 'change', async (e: Event) => {
       const msg = `✓ ${data.message || `Imported '${data.title}' (${data.slide_count} slides)`}`;
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-success-text)';
+        setStatus(statusEl, 'success');
         statusEl.textContent = msg;
       }
       showToast(msg, 'success');
@@ -2442,7 +2442,7 @@ on('file-odp-import', 'change', async (e: Event) => {
       const err = await res.text();
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-danger-text)';
+        setStatus(statusEl, 'danger');
         statusEl.textContent = `Import error: ${err}`;
       }
       showToast(`OpenDocument Presentation import error: ${err}`, 'error');
@@ -2450,7 +2450,7 @@ on('file-odp-import', 'change', async (e: Event) => {
   } catch (err) {
     if (statusEl) {
       statusEl.style.display = 'block';
-      statusEl.style.color = 'var(--os-danger-text)';
+      setStatus(statusEl, 'danger');
       statusEl.textContent = `Error: ${errorMessage(err)}`;
     }
     showToast(`OpenDocument Presentation import failed: ${errorMessage(err)}`, 'error');
@@ -2480,13 +2480,12 @@ on('file-ewpx-import', 'change', async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
   const statusEl = document.getElementById('ewpx-import-status');
-  const show = (text: string, color: string) => {
+  const show = (text: string, kind: StatusKind) => {
     if (!statusEl) return;
     statusEl.style.display = 'block';
-    statusEl.style.color = color;
-    statusEl.textContent = text;
+    setStatus(statusEl, kind, text);
   };
-  show(`Reading ${file.name}...`, 'var(--text-dim)');
+  show(`Reading ${file.name}...`, 'muted');
   try {
     const b64 = await fileToBase64(file);
     const theme = (document.getElementById('ewpx-theme') as HTMLSelectElement | null)?.value || undefined;
@@ -2497,16 +2496,16 @@ on('file-ewpx-import', 'change', async (e: Event) => {
     });
     const data = await res.json().catch(() => ({} as any));
     if (res.ok && data.success) {
-      show(`✓ ${data.message}`, 'var(--os-success-text)');
+      show(`✓ ${data.message}`, 'success');
       showToast(`✓ ${data.message}`, 'success');
       loadLibraryTab('presentations');
     } else {
       const msg = data.message || `HTTP ${res.status}`;
-      show(`Import error: ${msg}`, 'var(--os-danger-text)');
+      show(`Import error: ${msg}`, 'danger');
       showToast(`EasyWorship presentation import error: ${msg}`, 'error');
     }
   } catch (err) {
-    show(`Error: ${errorMessage(err)}`, 'var(--os-danger-text)');
+    show(`Error: ${errorMessage(err)}`, 'danger');
     showToast(`EasyWorship presentation import failed: ${errorMessage(err)}`, 'error');
   } finally {
     (e.target as HTMLInputElement).value = '';
@@ -2518,7 +2517,7 @@ on('btn-openlp-autodetect', 'click', async () => {
   const statusEl = document.getElementById('openlp-import-status');
   if (statusEl) {
     statusEl.style.display = 'block';
-    statusEl.style.color = 'var(--text-dim)';
+    setStatus(statusEl, 'muted');
     statusEl.textContent = 'Scanning system for OpenLP databases...';
   }
   showToast('Scanning system for OpenLP databases...', 'info');
@@ -2536,7 +2535,7 @@ on('btn-openlp-autodetect', 'click', async () => {
       const msg = `✓ ${data.message || `Imported ${count} items from local OpenLP installation`}`;
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-success-text)';
+        setStatus(statusEl, 'success');
         statusEl.textContent = msg;
       }
       showToast(msg, 'success');
@@ -2546,7 +2545,7 @@ on('btn-openlp-autodetect', 'click', async () => {
       const err = await res.text();
       if (statusEl) {
         statusEl.style.display = 'block';
-        statusEl.style.color = 'var(--os-danger-text)';
+        setStatus(statusEl, 'danger');
         statusEl.textContent = `Auto-detect error: ${err}`;
       }
       showToast(`OpenLP auto-detect error: ${err}`, 'error');
@@ -2554,7 +2553,7 @@ on('btn-openlp-autodetect', 'click', async () => {
   } catch (err) {
     if (statusEl) {
       statusEl.style.display = 'block';
-      statusEl.style.color = 'var(--os-danger-text)';
+      setStatus(statusEl, 'danger');
       statusEl.textContent = `Error: ${errorMessage(err)}`;
     }
     showToast(`OpenLP auto-detect failed: ${errorMessage(err)}`, 'error');

@@ -2360,7 +2360,7 @@ if (btnLiveVideoLoop) {
     isLiveVideoLooping = !isLiveVideoLooping;
     if (liveVideoEl) liveVideoEl.loop = isLiveVideoLooping;
     btnLiveVideoLoop.textContent = isLiveVideoLooping ? '🔁 Loop: ON' : '🔁 Loop: OFF';
-    btnLiveVideoLoop.style.color = isLiveVideoLooping ? 'var(--os-success-text)' : '';
+    btnLiveVideoLoop.setAttribute('aria-pressed', String(isLiveVideoLooping));
     broadcastLocalMediaSync('loop', liveVideoEl ? liveVideoEl.currentTime : 0, liveVideoEl ? !liveVideoEl.paused : false, isLiveVideoLooping);
     sendCommand({ MediaSetLoop: isLiveVideoLooping });
   });
@@ -2946,7 +2946,7 @@ function renderPreviewOutput(state: ShowState) {
       if (previewCanvasFooterRightEl) previewCanvasFooterRightEl.textContent = '';
       if (previewSlideCounterTextEl) previewSlideCounterTextEl.textContent = 'Preview';
       if (previewCanvasImageEl) previewCanvasImageEl.style.display = 'none';
-      if (previewCanvasEl) { previewCanvasEl.style.animation = ''; previewCanvasEl.style.background = 'linear-gradient(135deg, #181920, #22232c, #2a2228)'; }
+      if (previewCanvasEl) { previewCanvasEl.style.animation = ''; previewCanvasEl.style.background = 'var(--os-canvas-empty)'; }
       return;
     }
 
@@ -2994,7 +2994,7 @@ function renderPreviewOutput(state: ShowState) {
     if (previewCanvasFooterRightEl) previewCanvasFooterRightEl.textContent = '';
     if (previewSlideCounterTextEl) previewSlideCounterTextEl.textContent = 'Preview';
     if (previewCanvasImageEl) previewCanvasImageEl.style.display = 'none';
-    if (previewCanvasEl) { previewCanvasEl.style.animation = ''; previewCanvasEl.style.background = 'linear-gradient(135deg, #181920, #22232c, #2a2228)'; }
+    if (previewCanvasEl) { previewCanvasEl.style.animation = ''; previewCanvasEl.style.background = 'var(--os-canvas-empty)'; }
     return;
   }
 
@@ -3213,7 +3213,7 @@ function renderLiveOutput(state: ShowState) {
           if (liveVideoEl) liveVideoEl.loop = isLiveVideoLooping;
           if (btnLiveVideoLoop) {
             btnLiveVideoLoop.textContent = isLiveVideoLooping ? '🔁 Loop: ON' : '🔁 Loop: OFF';
-            btnLiveVideoLoop.style.color = isLiveVideoLooping ? 'var(--os-success-text)' : '';
+            btnLiveVideoLoop.setAttribute('aria-pressed', String(isLiveVideoLooping));
           }
         }
         if (isUserSeeking) return;
